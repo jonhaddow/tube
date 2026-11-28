@@ -60,6 +60,7 @@ export async function getVideo(db: DB, id: string) {
 		.select({
 			id: video.id,
 			title: video.title,
+			seconds: video.seconds,
 			channelId: channel.id,
 			channelTitle: channel.title,
 			avatar: channel.avatar
