@@ -25,6 +25,13 @@ test('a grown-up adds a channel and the kids can watch it', async ({ page, brows
 	);
 	await kids.getByRole('link', { name: 'Back to Bluey' }).click();
 	await expect(kids).toHaveURL(/\/c\//);
+
+	// It's in this device's history on the home page, and plays again from there.
+	await kids.getByRole('link', { name: 'All channels' }).click();
+	const watched = kids.locator('.history');
+	await expect(watched.getByRole('link')).toHaveCount(1);
+	await watched.getByRole('link', { name: /bluey episode 9/ }).click();
+	await expect(kids.getByRole('heading', { name: 'bluey episode 9' })).toBeVisible();
 	await kids.close();
 
 	// And removes it again.

@@ -1,8 +1,21 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import VideoCard from '#lib/components/VideoCard.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
+	import { onMount } from 'svelte';
+	import { history, type Watched } from '#lib/history.ts';
+	import { allPositions } from '#lib/positions.ts';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
+
+	// Watched on this device, newest first. Not from channels since removed: those won't play.
+	let watched = $state<Watched[]>([]);
+	let positions = $state<Record<string, number>>({});
+	onMount(() => {
+		const allowed = new Set(data.channels.map((c) => c.id));
+		watched = history().filter((v) => allowed.has(v.channelId));
+		positions = allPositions();
+	});
 </script>
 
 <svelte:head>
@@ -16,6 +29,19 @@
 			// {data.channels.length} channel{data.channels.length === 1 ? '' : 's'} online
 		</p>
 	</header>
+
+	{#if watched.length}
+		<section class="history">
+			<h2>&gt; watched</h2>
+			<ul>
+				{#each watched as v (v.id)}
+					<li>
+						<VideoCard id={v.id} title={v.title} seconds={v.seconds} watched={positions[v.id]} />
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	{#if data.channels.length}
 		<ul class="channels">
@@ -44,6 +70,33 @@
 	}
 	header p {
 		margin: 6px 0 0;
+	}
+	/* One row that scrolls sideways, so the channels stay near the top. */
+	.history {
+		margin: 0 0 36px;
+	}
+	.history h2 {
+		margin: 0 0 12px;
+		font-size: 32px;
+	}
+	.history ul {
+		list-style: none;
+		margin: 0;
+		padding: 4px 0 8px;
+		display: flex;
+		gap: 16px;
+		overflow-x: auto;
+		scroll-snap-type: x proximity;
+	}
+	.history li {
+		flex: none;
+		width: 240px;
+		scroll-snap-align: start;
+	}
+	@media (max-width: 480px) {
+		.history li {
+			width: 70vw;
+		}
 	}
 	.channels {
 		list-style: none;

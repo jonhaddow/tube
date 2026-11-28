@@ -3,8 +3,11 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackIcon from '#lib/components/BackIcon.svelte';
 	import Player from '#lib/components/Player.svelte';
+	import { addToHistory } from '#lib/history.ts';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
+	// Into this device's history, for the home page's Watched row.
+	$effect(() => addToHistory(data.video));
 	const channelUrl = $derived(`/c/${data.video.channelId}`);
 </script>
 
