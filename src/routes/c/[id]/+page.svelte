@@ -26,7 +26,7 @@
 		<ul class="videos">
 			{#each data.videos as v (v.id)}
 				<li>
-					<VideoCard id={v.id} title={v.title} seconds={v.seconds} watched={positions[v.id]} />
+					<VideoCard id={v.id} title={v.title} seconds={v.seconds} position={positions[v.id]} />
 				</li>
 			{/each}
 		</ul>

@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { clock } from '#lib/time.ts';
 
-	// A video's thumbnail and title, linking to the player. `watched` is where it
+	// A video's thumbnail and title, linking to the player. `position` is where it
 	// was left on this device, shown as a bar.
 	let {
 		id,
 		title,
 		seconds,
-		watched
-	}: { id: string; title: string; seconds: number; watched?: number } = $props();
+		position
+	}: { id: string; title: string; seconds: number; position?: number } = $props();
 </script>
 
 <a class="card" href="/v/{id}">
@@ -20,8 +20,8 @@
 			referrerpolicy="no-referrer"
 		/>
 		<span class="length">{clock(seconds)}</span>
-		{#if watched && seconds}
-			<span class="watched" style:width="{Math.min(100, (watched / seconds) * 100)}%"></span>
+		{#if position && seconds}
+			<span class="watched" style:width="{Math.min(100, (position / seconds) * 100)}%"></span>
 		{/if}
 	</span>
 	<span class="title"><span>{title}</span></span>

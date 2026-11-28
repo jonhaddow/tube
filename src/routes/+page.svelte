@@ -31,12 +31,12 @@
 	</header>
 
 	{#if watched.length}
-		<section class="history">
-			<h2>&gt; watched</h2>
+		<section class="history" aria-labelledby="watched">
+			<h2 id="watched">&gt; watched</h2>
 			<ul>
 				{#each watched as v (v.id)}
 					<li>
-						<VideoCard id={v.id} title={v.title} seconds={v.seconds} watched={positions[v.id]} />
+						<VideoCard id={v.id} title={v.title} seconds={v.seconds} position={positions[v.id]} />
 					</li>
 				{/each}
 			</ul>
