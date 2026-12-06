@@ -5,6 +5,7 @@ import {
 	getVideo,
 	listChannels,
 	removeChannel,
+	searchAll,
 	sync,
 	syncIfDue
 } from './channels.ts';
@@ -70,5 +71,38 @@ describe('channels', () => {
 		await removeChannel(db, c.id);
 		expect(await getVideo(db, first.id)).toBeNull();
 		expect(await listChannels(db)).toEqual([]);
+	});
+
+	it('searches allowed channels and videos locally, including multi-word and escaped wildcards', async () => {
+		const db = await testDb();
+		const bluey = info('bluey', 'Bluey');
+		const blocks = info('numberblocks', 'Numberblocks');
+		await addChannel(db, fakeYoutube, bluey);
+		await addChannel(db, fakeYoutube, blocks);
+
+		// Multi-word matching across channel title and video title.
+		const multi = await searchAll(db, 'BLUEY 9', 10);
+		expect(multi.channels).toEqual([]);
+		expect(multi.videos).toHaveLength(1);
+		expect(multi.videos[0]).toMatchObject({ title: 'bluey episode 9', channelTitle: 'Bluey' });
+
+		// Substring match hits both the channel and its videos.
+		const sub = await searchAll(db, 'block', 10);
+		expect(sub.channels).toMatchObject([{ title: 'Numberblocks' }]);
+		expect(sub.videos).toHaveLength(3);
+
+		// In-channel search filters only that channel's videos.
+		const scoped = await channelVideos(db, bluey.id, 10, 'episode 8');
+		expect(scoped.videos).toHaveLength(1);
+		expect(scoped.videos[0].title).toBe('bluey episode 8');
+
+		// Wildcard characters are treated literally, not as SQL LIKE patterns.
+		expect((await searchAll(db, '%', 10)).videos).toEqual([]);
+		expect((await searchAll(db, '_', 10)).videos).toEqual([]);
+		expect((await searchAll(db, '   ', 10)).videos).toEqual([]);
+
+		// Removing a channel removes it from search results too.
+		await removeChannel(db, bluey.id);
+		expect((await searchAll(db, 'bluey', 10)).videos).toEqual([]);
 	});
 });

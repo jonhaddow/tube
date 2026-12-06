@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import SearchBar from '#lib/components/SearchBar.svelte';
 	import VideoCard from '#lib/components/VideoCard.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { onMount } from 'svelte';
@@ -19,56 +20,127 @@
 </script>
 
 <svelte:head>
-	<title>Tube</title>
+	<title>{data.q ? `${data.q} · Tube` : 'Tube'}</title>
 </svelte:head>
+
+{#snippet channelList(channels: typeof data.channels)}
+	<ul class="channels">
+		{#each channels as c (c.id)}
+			<li>
+				<a class="card" href="/c/{c.id}">
+					<Avatar src={c.avatar} title={c.title} size={104} />
+					<span class="name">{c.title}</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
 
 <header class="topbar">
 	<div class="topbar-inner">
-		<h1><Wordmark size={26} /></h1>
-		<span class="count">
-			{data.channels.length} channel{data.channels.length === 1 ? '' : 's'}
-		</span>
+		<h1>
+			{#if data.q}
+				<a class="brand" href="/"><Wordmark size={26} /></a>
+			{:else}
+				<Wordmark size={26} />
+			{/if}
+		</h1>
+		{#if data.channels.length}
+			<div class="search-wrap">
+				<SearchBar
+					value={data.q}
+					placeholder="Search channels & videos…"
+					label="Search channels and videos"
+				/>
+			</div>
+		{/if}
 	</div>
 </header>
 
 <main class="page">
-	{#if watched.length}
-		<section class="history" aria-labelledby="watched">
-			<div class="sec-head">
-				<h2 id="watched">Continue watching</h2>
-				<span class="muted">This device</span>
-			</div>
-			<ul>
-				{#each watched as v (v.id)}
-					<li>
-						<VideoCard id={v.id} title={v.title} seconds={v.seconds} position={positions[v.id]} />
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+	{#if data.results}
+		{#if data.results.channels.length}
+			<section class="group" aria-labelledby="found-channels">
+				<div class="sec-head">
+					<h2 id="found-channels">Channels</h2>
+				</div>
+				{@render channelList(data.results.channels)}
+			</section>
+		{/if}
 
-	{#if data.channels.length}
-		<section aria-labelledby="channels-heading">
-			<div class="sec-head">
-				<h2 id="channels-heading">Channels</h2>
-			</div>
-			<ul class="channels">
-				{#each data.channels as c (c.id)}
-					<li>
-						<a class="card" href="/c/{c.id}">
-							<Avatar src={c.avatar} title={c.title} size={104} />
-							<span class="name">{c.title}</span>
+		{#if data.results.videos.length}
+			<section class="group" aria-labelledby="found-videos">
+				<div class="sec-head">
+					<h2 id="found-videos">Videos</h2>
+				</div>
+				<ul class="videos">
+					{#each data.results.videos as v (v.id)}
+						<li>
+							<VideoCard
+								id={v.id}
+								title={v.title}
+								seconds={v.seconds}
+								position={positions[v.id]}
+								channel={v.channelTitle}
+							/>
+						</li>
+					{/each}
+				</ul>
+				{#if data.results.more}
+					<p class="more">
+						<a
+							class="btn"
+							href="?q={encodeURIComponent(data.q)}&n={data.next}"
+							data-sveltekit-reset="false"
+							data-sveltekit-replacestate
+						>
+							More videos
 						</a>
-					</li>
-				{/each}
-			</ul>
-		</section>
+					</p>
+				{/if}
+			</section>
+		{/if}
+
+		{#if !data.results.channels.length && !data.results.videos.length}
+			<div class="empty">
+				<h2>Nothing for “{data.q}”</h2>
+				<p class="muted">Try a different word or pick a channel.</p>
+				<p><a class="btn" href="/">Back to all channels</a></p>
+			</div>
+		{/if}
 	{:else}
-		<div class="empty">
-			<h2>No channels yet</h2>
-			<p class="muted">Ask a grown-up to add some.</p>
-		</div>
+		{#if watched.length}
+			<section class="history" aria-labelledby="watched">
+				<div class="sec-head">
+					<h2 id="watched">Continue watching</h2>
+					<span class="muted">This device</span>
+				</div>
+				<ul>
+					{#each watched as v (v.id)}
+						<li>
+							<VideoCard id={v.id} title={v.title} seconds={v.seconds} position={positions[v.id]} />
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+
+		{#if data.channels.length}
+			<section aria-labelledby="channels-heading">
+				<div class="sec-head">
+					<h2 id="channels-heading">Channels</h2>
+					<span class="muted">
+						{data.channels.length} channel{data.channels.length === 1 ? '' : 's'}
+					</span>
+				</div>
+				{@render channelList(data.channels)}
+			</section>
+		{:else}
+			<div class="empty">
+				<h2>No channels yet</h2>
+				<p class="muted">Ask a grown-up to add some.</p>
+			</div>
+		{/if}
 	{/if}
 
 	<footer><a href="/parent">Grown-ups</a></footer>
@@ -76,12 +148,17 @@
 
 <style>
 	.topbar-inner {
-		justify-content: space-between;
+		gap: 14px;
 	}
-	.count {
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--muted);
+	.brand {
+		display: inline-flex;
+		text-decoration: none;
+	}
+	.search-wrap {
+		flex: 1;
+		min-width: 0;
+		max-width: 440px;
+		margin-left: auto;
 	}
 	.sec-head {
 		display: flex;
@@ -95,6 +172,12 @@
 	}
 	.sec-head .muted {
 		font-size: 13px;
+	}
+	.group {
+		margin-bottom: 34px;
+	}
+	.group:last-of-type {
+		margin-bottom: 0;
 	}
 	/* One row that scrolls sideways, so the channels stay near the top. */
 	.history {

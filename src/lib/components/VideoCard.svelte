@@ -7,8 +7,15 @@
 		id,
 		title,
 		seconds,
-		position
-	}: { id: string; title: string; seconds: number; position?: number } = $props();
+		position,
+		channel
+	}: {
+		id: string;
+		title: string;
+		seconds: number;
+		position?: number;
+		channel?: string;
+	} = $props();
 </script>
 
 <a class="card" href="/v/{id}">
@@ -26,7 +33,10 @@
 			</span>
 		{/if}
 	</span>
-	<span class="title"><span>{title}</span></span>
+	<span class="meta">
+		<span class="title">{title}</span>
+		{#if channel}<span class="channel">{channel}</span>{/if}
+	</span>
 </a>
 
 <style>
@@ -70,17 +80,27 @@
 		height: 100%;
 		background: var(--accent);
 	}
-	.title {
+	.meta {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 		padding: 11px 13px 13px;
+	}
+	.title {
 		font-size: 14px;
 		font-weight: 600;
 		line-height: 1.35;
-	}
-	.title span {
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+	}
+	.channel {
+		font-size: 12px;
+		color: var(--muted);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 </style>
