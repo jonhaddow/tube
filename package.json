@@ -58,8 +58,6 @@
 		"workerd@1.20261023.1": true
 	},
 	"dependencies": {
-		"@fontsource-variable/jetbrains-mono": "^5.3.0",
-		"@fontsource/vt323": "^5.3.0",
 		"auth": "github:jonhaddow/auth"
 	}
 }

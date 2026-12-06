@@ -21,7 +21,9 @@
 		/>
 		<span class="length">{clock(seconds)}</span>
 		{#if position && seconds}
-			<span class="watched" style:width="{Math.min(100, (position / seconds) * 100)}%"></span>
+			<span class="track">
+				<span class="watched" style:width="{Math.min(100, (position / seconds) * 100)}%"></span>
+			</span>
 		{/if}
 	</span>
 	<span class="title"><span>{title}</span></span>
@@ -33,15 +35,25 @@
 		flex-direction: column;
 		height: 100%;
 		text-decoration: none;
-		background: var(--panel);
-		border: var(--line);
-		border-radius: 2px;
+		background: var(--surface);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow);
 		overflow: hidden;
+		transition:
+			border-color 0.15s ease,
+			transform 0.15s ease;
 	}
-	.card:active,
 	.card:hover {
-		border-color: var(--green);
-		box-shadow: var(--glow);
+		border-color: var(--border-strong);
+		transform: translateY(-2px);
+	}
+	.card:active {
+		transform: scale(0.98);
+	}
+	.card:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.thumb {
 		position: relative;
@@ -60,27 +72,34 @@
 	}
 	.length {
 		position: absolute;
-		right: 6px;
-		bottom: 6px;
-		padding: 1px 6px;
-		font-size: 13px;
+		right: 8px;
+		bottom: 8px;
+		padding: 2px 7px;
+		font-size: 12px;
 		font-weight: 700;
-		color: var(--amber);
-		background: rgb(0 0 0 / 0.8);
-		border-radius: 2px;
+		letter-spacing: 0.01em;
+		color: #fff;
+		background: rgb(0 0 0 / 0.78);
+		border-radius: 6px;
 	}
-	.watched {
+	.track {
 		position: absolute;
 		left: 0;
+		right: 0;
 		bottom: 0;
 		height: 4px;
-		background: var(--green);
-		box-shadow: var(--glow);
+		background: rgb(255 255 255 / 0.24);
+	}
+	.watched {
+		display: block;
+		height: 100%;
+		background: var(--accent);
 	}
 	.title {
-		padding: 10px 12px 12px;
+		padding: 11px 13px 13px;
 		font-size: 14px;
-		font-weight: 500;
+		font-weight: 600;
+		line-height: 1.35;
 	}
 	.title span {
 		display: -webkit-box;

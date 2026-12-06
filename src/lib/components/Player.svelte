@@ -126,9 +126,9 @@
 		position: relative;
 		aspect-ratio: 16 / 9;
 		background: #000;
-		border: 1px solid var(--green);
-		border-radius: 2px;
-		box-shadow: var(--glow);
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		box-shadow: var(--shadow);
 		overflow: hidden;
 	}
 	iframe {
