@@ -63,3 +63,44 @@ test('the grown-ups’ page needs a sign-in, and only allowed videos play', asyn
 	expect(res?.status()).toBe(404);
 	await kids.close();
 });
+
+test('kids can search across allowed channels and within a channel', async ({ page, browser }) => {
+	await open(page, '/parent');
+	for (const handle of ['@bluey', '@numberblocks']) {
+		await page.getByLabel('Channel').fill(handle);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByRole('status')).toBeVisible();
+	}
+
+	const kids = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+	await open(kids, '/');
+
+	// Global search matches a specific video across channels.
+	const homeSearch = kids.getByRole('searchbox', { name: 'Search channels and videos' });
+	await homeSearch.fill('bluey 8');
+	await homeSearch.press('Enter');
+	await expect(kids.locator('.videos li')).toHaveCount(1);
+	await expect(kids.getByRole('link', { name: /bluey episode 8/ })).toBeVisible();
+
+	// Clearing restores the full channel list.
+	await kids.getByRole('button', { name: 'Clear search' }).click();
+	await expect(kids.getByRole('link', { name: 'Numberblocks' })).toBeVisible();
+
+	// In-channel search filters within the channel.
+	await kids.getByRole('link', { name: 'Bluey' }).click();
+	const chanSearch = kids.getByRole('searchbox', { name: 'Search Bluey' });
+	await chanSearch.fill('episode 7');
+	await chanSearch.press('Enter');
+	await expect(kids.locator('.videos li')).toHaveCount(1);
+	await expect(kids.getByRole('link', { name: /bluey episode 7/ })).toBeVisible();
+	await kids.close();
+
+	// Clean up channels.
+	await open(page, '/parent');
+	page.on('dialog', (d) => d.accept());
+	for (const remaining of [1, 0]) {
+		await page.getByRole('button', { name: 'Remove' }).first().click();
+		await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(remaining);
+	}
+	await expect(page.getByText('None yet')).toBeVisible();
+});

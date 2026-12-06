@@ -9,9 +9,11 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	if (!c) error(404, 'No such channel');
 	// "More videos" asks for the next lot on top (?n=96), so Back keeps the place.
 	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), 5000);
+	const q = (url.searchParams.get('q') ?? '').trim();
 	return {
 		channel: { id: c.id, title: c.title, avatar: c.avatar },
-		...(await channelVideos(locals.db, c.id, n)),
+		q,
+		...(await channelVideos(locals.db, c.id, n, q)),
 		next: n + PAGE
 	};
 };

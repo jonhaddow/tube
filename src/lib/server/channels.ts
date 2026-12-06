@@ -1,4 +1,4 @@
-import { asc, count, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import type { DB } from './db/index.ts';
 import { channel, syncState, video } from './db/schema.ts';
 import type { ChannelInfo, VideoInfo, YouTube } from './youtube.ts';
@@ -11,6 +11,20 @@ const REFRESH_HOURS = 6;
 const PAGES_PER_SYNC = 5;
 /** D1 allows 100 bound values per query; a video row has 5. */
 const ROWS_PER_INSERT = 20;
+/** Cap search tokens so queries stay well under D1's bound-value limit. */
+const MAX_SEARCH_WORDS = 6;
+const MAX_SEARCH_LENGTH = 100;
+
+/** Splits a query into escaped SQL LIKE patterns (all words must match). */
+function searchPatterns(query: string): string[] {
+	return query
+		.trim()
+		.slice(0, MAX_SEARCH_LENGTH)
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, MAX_SEARCH_WORDS)
+		.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
+}
 
 /** The channels the kids see, A to Z: those with videos so far. */
 export function kidsChannels(db: DB) {
@@ -43,15 +57,60 @@ export async function getChannel(db: DB, id: string) {
 	return c ?? null;
 }
 
-/** A channel's newest `limit` videos, and whether there are more. */
-export async function channelVideos(db: DB, channelId: string, limit: number) {
+/** A channel's newest `limit` videos (optionally filtered by title), and whether there are more. */
+export async function channelVideos(db: DB, channelId: string, limit: number, query = '') {
+	const patterns = searchPatterns(query);
 	const rows = await db
 		.select({ id: video.id, title: video.title, seconds: video.seconds })
 		.from(video)
-		.where(eq(video.channelId, channelId))
+		.where(
+			and(
+				eq(video.channelId, channelId),
+				...patterns.map((p) => sql`${video.title} LIKE ${p} ESCAPE '\\'`)
+			)
+		)
 		.orderBy(desc(video.publishedAt))
 		.limit(limit + 1);
 	return { videos: rows.slice(0, limit), more: rows.length > limit };
+}
+
+/** Searches allowed channels (with videos) and their videos locally in D1. */
+export async function searchAll(db: DB, query: string, limit: number) {
+	const patterns = searchPatterns(query);
+	if (!patterns.length) return { channels: [], videos: [], more: false };
+
+	const channels = await db
+		.select({ id: channel.id, title: channel.title, avatar: channel.avatar })
+		.from(channel)
+		.where(
+			and(
+				sql`EXISTS (SELECT 1 FROM ${video} WHERE ${video.channelId} = ${channel.id})`,
+				...patterns.map((p) => sql`${channel.title} LIKE ${p} ESCAPE '\\'`)
+			)
+		)
+		.orderBy(sql`${channel.title} COLLATE NOCASE`);
+
+	const rows = await db
+		.select({
+			id: video.id,
+			title: video.title,
+			seconds: video.seconds,
+			channelTitle: channel.title
+		})
+		.from(video)
+		.innerJoin(channel, eq(video.channelId, channel.id))
+		.where(
+			and(
+				...patterns.map(
+					(p) =>
+						sql`(${video.title} LIKE ${p} ESCAPE '\\' OR ${channel.title} LIKE ${p} ESCAPE '\\')`
+				)
+			)
+		)
+		.orderBy(desc(video.publishedAt))
+		.limit(limit + 1);
+
+	return { channels, videos: rows.slice(0, limit), more: rows.length > limit };
 }
 
 /** A video, if it's on an allowed channel (the only ones the player will play). */
