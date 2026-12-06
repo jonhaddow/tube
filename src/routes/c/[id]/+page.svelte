@@ -15,13 +15,15 @@
 	<title>{data.channel.title} · Tube</title>
 </svelte:head>
 
-<main class="page">
-	<header>
+<header class="topbar">
+	<div class="topbar-inner">
 		<a class="back" href="/" aria-label="All channels"><BackIcon /></a>
-		<Avatar src={data.channel.avatar} title={data.channel.title} size={64} />
-		<h1><span class="path">&gt; </span>{data.channel.title}</h1>
-	</header>
+		<Avatar src={data.channel.avatar} title={data.channel.title} size={42} />
+		<h1>{data.channel.title}</h1>
+	</div>
+</header>
 
+<main class="page">
 	{#if data.videos.length}
 		<ul class="videos">
 			{#each data.videos as v (v.id)}
@@ -51,27 +53,20 @@
 </main>
 
 <style>
-	header {
-		display: flex;
-		align-items: center;
-		gap: 14px;
-		margin: 4px 0 28px;
-	}
 	h1 {
-		font-size: clamp(36px, 6vw, 56px);
-		overflow-wrap: anywhere;
-	}
-	.path {
-		margin-right: 0.3em;
-		color: var(--green-dim);
+		min-width: 0;
+		font-size: clamp(20px, 3.2vw, 26px);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.videos {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-		gap: 22px 18px;
+		grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+		gap: 20px 18px;
 	}
 	.more {
 		margin: 32px 0 0;
