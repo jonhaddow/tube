@@ -95,16 +95,4 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.videos {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
-		gap: 20px 18px;
-	}
-	.more {
-		margin: 32px 0 0;
-		text-align: center;
-	}
 </style>

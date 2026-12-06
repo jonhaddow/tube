@@ -66,10 +66,13 @@ test('the grown-ups’ page needs a sign-in, and only allowed videos play', asyn
 
 test('kids can search across allowed channels and within a channel', async ({ page, browser }) => {
 	await open(page, '/parent');
-	for (const handle of ['@bluey', '@numberblocks']) {
+	for (const [handle, name] of [
+		['@bluey', 'Bluey'],
+		['@numberblocks', 'Numberblocks']
+	]) {
 		await page.getByLabel('Channel').fill(handle);
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
-		await expect(page.getByRole('status')).toBeVisible();
+		await expect(page.getByRole('status')).toHaveText(`Added ${name}.`);
 	}
 
 	const kids = await browser.newPage({ storageState: { cookies: [], origins: [] } });

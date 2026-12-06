@@ -26,12 +26,18 @@ function searchPatterns(query: string): string[] {
 		.map((w) => `%${w.replace(/[\\%_]/g, '\\$&')}%`);
 }
 
-/** The channels the kids see, A to Z: those with videos so far. */
-export function kidsChannels(db: DB) {
+/** The channels the kids see, A to Z: those with videos so far (optionally filtered by title). */
+export function kidsChannels(db: DB, query = '') {
+	const patterns = searchPatterns(query);
 	return db
 		.select({ id: channel.id, title: channel.title, avatar: channel.avatar })
 		.from(channel)
-		.where(sql`EXISTS (SELECT 1 FROM ${video} WHERE ${video.channelId} = ${channel.id})`)
+		.where(
+			and(
+				sql`EXISTS (SELECT 1 FROM ${video} WHERE ${video.channelId} = ${channel.id})`,
+				...patterns.map((p) => sql`${channel.title} LIKE ${p} ESCAPE '\\'`)
+			)
+		)
 		.orderBy(sql`${channel.title} COLLATE NOCASE`);
 }
 
@@ -79,36 +85,28 @@ export async function searchAll(db: DB, query: string, limit: number) {
 	const patterns = searchPatterns(query);
 	if (!patterns.length) return { channels: [], videos: [], more: false };
 
-	const channels = await db
-		.select({ id: channel.id, title: channel.title, avatar: channel.avatar })
-		.from(channel)
-		.where(
-			and(
-				sql`EXISTS (SELECT 1 FROM ${video} WHERE ${video.channelId} = ${channel.id})`,
-				...patterns.map((p) => sql`${channel.title} LIKE ${p} ESCAPE '\\'`)
-			)
-		)
-		.orderBy(sql`${channel.title} COLLATE NOCASE`);
-
-	const rows = await db
-		.select({
-			id: video.id,
-			title: video.title,
-			seconds: video.seconds,
-			channelTitle: channel.title
-		})
-		.from(video)
-		.innerJoin(channel, eq(video.channelId, channel.id))
-		.where(
-			and(
-				...patterns.map(
-					(p) =>
-						sql`(${video.title} LIKE ${p} ESCAPE '\\' OR ${channel.title} LIKE ${p} ESCAPE '\\')`
+	const [channels, rows] = await Promise.all([
+		kidsChannels(db, query),
+		db
+			.select({
+				id: video.id,
+				title: video.title,
+				seconds: video.seconds,
+				channelTitle: channel.title
+			})
+			.from(video)
+			.innerJoin(channel, eq(video.channelId, channel.id))
+			.where(
+				and(
+					...patterns.map(
+						(p) =>
+							sql`(${video.title} LIKE ${p} ESCAPE '\\' OR ${channel.title} LIKE ${p} ESCAPE '\\')`
+					)
 				)
 			)
-		)
-		.orderBy(desc(video.publishedAt))
-		.limit(limit + 1);
+			.orderBy(desc(video.publishedAt))
+			.limit(limit + 1)
+	]);
 
 	return { channels, videos: rows.slice(0, limit), more: rows.length > limit };
 }

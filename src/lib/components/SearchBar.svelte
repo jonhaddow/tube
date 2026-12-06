@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
 
@@ -11,7 +11,7 @@
 
 	let text = $state(untrack(() => value));
 	let submitted = untrack(() => value);
-	let input: HTMLInputElement | undefined = $state();
+	let input: HTMLInputElement | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	// Sync from URL changes (e.g. Back/Forward or Clear link), without overwriting active typing.
@@ -23,6 +23,7 @@
 	});
 
 	$effect(() => () => clearTimeout(timer));
+	beforeNavigate(() => clearTimeout(timer));
 
 	function navigate(raw: string) {
 		const q = raw.trim();
@@ -30,7 +31,7 @@
 		submitted = q;
 		const base = page.url.pathname;
 		const target = q ? `${base}?q=${encodeURIComponent(q)}` : base;
-		void goto(target, { replace: true, reset: false });
+		void goto(target, { replace: true, reset: false }).then(() => window.scrollTo(0, 0));
 	}
 
 	function oninput() {
@@ -96,8 +97,6 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		flex: 1;
-		min-width: 0;
 	}
 	.icon {
 		position: absolute;
@@ -107,6 +106,7 @@
 	}
 	input {
 		width: 100%;
+		min-width: 0;
 		height: 40px;
 		padding: 0 38px 0 38px;
 		font: 16px/1 var(--sans);

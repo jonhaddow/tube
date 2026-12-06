@@ -23,6 +23,19 @@
 	<title>{data.q ? `${data.q} · Tube` : 'Tube'}</title>
 </svelte:head>
 
+{#snippet channelList(channels: typeof data.channels)}
+	<ul class="channels">
+		{#each channels as c (c.id)}
+			<li>
+				<a class="card" href="/c/{c.id}">
+					<Avatar src={c.avatar} title={c.title} size={104} />
+					<span class="name">{c.title}</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
 <header class="topbar">
 	<div class="topbar-inner">
 		<h1>
@@ -51,16 +64,7 @@
 				<div class="sec-head">
 					<h2 id="found-channels">Channels</h2>
 				</div>
-				<ul class="channels">
-					{#each data.results.channels as c (c.id)}
-						<li>
-							<a class="card" href="/c/{c.id}">
-								<Avatar src={c.avatar} title={c.title} size={104} />
-								<span class="name">{c.title}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+				{@render channelList(data.results.channels)}
 			</section>
 		{/if}
 
@@ -129,16 +133,7 @@
 						{data.channels.length} channel{data.channels.length === 1 ? '' : 's'}
 					</span>
 				</div>
-				<ul class="channels">
-					{#each data.channels as c (c.id)}
-						<li>
-							<a class="card" href="/c/{c.id}">
-								<Avatar src={c.avatar} title={c.title} size={104} />
-								<span class="name">{c.title}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
+				{@render channelList(data.channels)}
 			</section>
 		{:else}
 			<div class="empty">
@@ -161,6 +156,7 @@
 	}
 	.search-wrap {
 		flex: 1;
+		min-width: 0;
 		max-width: 440px;
 		margin-left: auto;
 	}
@@ -231,18 +227,6 @@
 			width: 84px !important;
 			height: 84px !important;
 		}
-	}
-	.videos {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
-		gap: 20px 18px;
-	}
-	.more {
-		margin: 32px 0 0;
-		text-align: center;
 	}
 	.name {
 		max-width: 100%;
