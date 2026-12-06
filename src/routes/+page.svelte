@@ -56,7 +56,7 @@
 			<ul class="channels">
 				{#each data.channels as c (c.id)}
 					<li>
-						<a href="/c/{c.id}">
+						<a class="card" href="/c/{c.id}">
 							<Avatar src={c.avatar} title={c.title} size={104} />
 							<span class="name">{c.title}</span>
 						</a>
@@ -128,31 +128,9 @@
 		gap: 16px;
 	}
 	.channels a {
-		display: flex;
-		flex-direction: column;
 		align-items: center;
 		gap: 12px;
-		height: 100%;
 		padding: 18px 12px 16px;
-		text-decoration: none;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		box-shadow: var(--shadow);
-		transition:
-			border-color 0.15s ease,
-			transform 0.15s ease;
-	}
-	.channels a:hover {
-		border-color: var(--border-strong);
-		transform: translateY(-2px);
-	}
-	.channels a:active {
-		transform: scale(0.98);
-	}
-	.channels a:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
 	}
 	@media (max-width: 480px) {
 		.channels {

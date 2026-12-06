@@ -3,13 +3,13 @@
 	let { size = 28 }: { size?: number } = $props();
 </script>
 
-<span class="mark" style:font-size="{size}px" aria-label="Tube">
+<span class="mark" style:font-size="{size}px">
 	<span class="badge" aria-hidden="true">
 		<svg viewBox="0 0 16 16" fill="currentColor">
 			<path d="M4.5 3.2L13 8l-8.5 4.8V3.2z" />
 		</svg>
 	</span>
-	<span aria-hidden="true">Tube</span>
+	Tube
 </span>
 
 <style>

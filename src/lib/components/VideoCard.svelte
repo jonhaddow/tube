@@ -30,31 +30,6 @@
 </a>
 
 <style>
-	.card {
-		display: flex;
-		flex-direction: column;
-		height: 100%;
-		text-decoration: none;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		box-shadow: var(--shadow);
-		overflow: hidden;
-		transition:
-			border-color 0.15s ease,
-			transform 0.15s ease;
-	}
-	.card:hover {
-		border-color: var(--border-strong);
-		transform: translateY(-2px);
-	}
-	.card:active {
-		transform: scale(0.98);
-	}
-	.card:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
 	.thumb {
 		position: relative;
 		display: block;

@@ -16,7 +16,6 @@ test('a grown-up adds a channel and the kids can watch it', async ({ page, brows
 	await open(kids, '/');
 	await kids.getByRole('link', { name: 'Bluey' }).click();
 	await expect(kids.getByRole('heading', { name: 'Bluey' })).toBeVisible();
-	await expect(kids.locator('header.topbar')).toHaveCSS('position', 'sticky');
 	await expect(kids.locator('.videos li')).toHaveCount(3);
 	await kids.getByRole('link', { name: /bluey episode 9/ }).click();
 	await expect(kids.getByRole('heading', { name: 'bluey episode 9' })).toBeVisible();

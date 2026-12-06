@@ -15,35 +15,34 @@
 	<title>{data.video.title} · Tube</title>
 </svelte:head>
 
-<div class="watch">
-	<header class="topbar">
-		<div class="topbar-inner">
-			<a class="back" href={channelUrl} aria-label="Back to {data.video.channelTitle}">
-				<BackIcon />
-			</a>
-			<Avatar src={data.video.avatar} title={data.video.channelTitle} size={40} />
-			<div class="meta">
-				<h1>{data.video.title}</h1>
-				<p class="muted">{data.video.channelTitle}</p>
-			</div>
+<header class="topbar">
+	<div class="topbar-inner">
+		<a class="back" href={channelUrl} aria-label="Back to {data.video.channelTitle}">
+			<BackIcon />
+		</a>
+		<Avatar src={data.video.avatar} title={data.video.channelTitle} size={40} />
+		<div class="meta">
+			<h1>{data.video.title}</h1>
+			<p class="muted">{data.video.channelTitle}</p>
 		</div>
-	</header>
+	</div>
+</header>
 
-	<main class="page">
-		{#key data.video.id}
-			<!-- No autoplay of the next one: when it ends, back to the channel. -->
-			<Player
-				id={data.video.id}
-				title={data.video.title}
-				onended={() => goto(channelUrl, { replaceState: true })}
-			/>
-		{/key}
-	</main>
-</div>
+<main class="page">
+	{#key data.video.id}
+		<!-- No autoplay of the next one: when it ends, back to the channel. -->
+		<Player
+			id={data.video.id}
+			title={data.video.title}
+			onended={() => goto(channelUrl, { replaceState: true })}
+		/>
+	{/key}
+</main>
 
 <style>
-	.watch {
-		--page-max: 1100px;
+	.topbar-inner,
+	.page {
+		max-width: 1100px;
 	}
 	.meta {
 		min-width: 0;

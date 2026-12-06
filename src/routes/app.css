@@ -9,7 +9,8 @@
 	--text: #f3f5f9;
 	--muted: #949db0;
 	--accent: #ff4f5e;
-	--accent-hover: #ff6673;
+	--accent-btn: #d4263b;
+	--accent-btn-hover: #bd1f32;
 	--accent-soft: rgb(255 79 94 / 0.16);
 	--accent-text: #ffffff;
 	--danger: #ff5c6c;
@@ -70,11 +71,11 @@ img {
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
 	border-bottom: 1px solid var(--border);
-	padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px
+	padding: calc(12px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px
 		max(20px, env(safe-area-inset-left));
 }
 .topbar-inner {
-	max-width: var(--page-max, 1200px);
+	max-width: 1200px;
 	margin: 0 auto;
 	display: flex;
 	align-items: center;
@@ -82,10 +83,33 @@ img {
 }
 
 .page {
-	max-width: var(--page-max, 1200px);
+	max-width: 1200px;
 	margin: 0 auto;
 	padding: 24px max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom))
 		max(20px, env(safe-area-inset-left));
+}
+
+/* Interactive card shared by channel tiles and video thumbnails. */
+.card {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	text-decoration: none;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+	overflow: hidden;
+	transition:
+		border-color 0.15s ease,
+		transform 0.15s ease;
+}
+.card:hover {
+	border-color: var(--border-strong);
+	transform: translateY(-2px);
+}
+.card:active {
+	transform: scale(0.98);
 }
 
 .btn {
@@ -115,12 +139,12 @@ img {
 	transform: scale(0.98);
 }
 .btn.go {
-	background: var(--accent);
+	background: var(--accent-btn);
 	color: var(--accent-text);
 	border-color: transparent;
 }
 .btn.go:hover {
-	background: var(--accent-hover);
+	background: var(--accent-btn-hover);
 }
 .btn.danger {
 	color: var(--danger);
@@ -128,7 +152,7 @@ img {
 	border-color: rgb(255 92 108 / 0.28);
 }
 .btn.danger:hover {
-	background: var(--danger);
+	background: var(--accent-btn);
 	color: #fff;
 	border-color: transparent;
 }
@@ -195,7 +219,7 @@ img {
 	width: 100%;
 	min-height: 44px;
 	padding: 10px 14px;
-	font: 15px var(--sans);
+	font: 16px var(--sans);
 	color: var(--text);
 	caret-color: var(--accent);
 	background: var(--bg);
@@ -207,12 +231,9 @@ img {
 	color: var(--muted);
 }
 .field:focus {
-	outline: none;
 	border-color: var(--accent);
 }
-.field:focus-visible,
-.btn:focus-visible,
-.back:focus-visible {
+:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
