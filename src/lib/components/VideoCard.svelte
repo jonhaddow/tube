@@ -8,17 +8,19 @@
 		title,
 		seconds,
 		position,
-		channel
+		channel,
+		href = `/v/${id}`
 	}: {
 		id: string;
 		title: string;
 		seconds: number;
 		position?: number;
 		channel?: string;
+		href?: string;
 	} = $props();
 </script>
 
-<a class="card" href="/v/{id}">
+<a class="card" {href}>
 	<span class="thumb">
 		<img
 			src="https://i.ytimg.com/vi/{id}/hqdefault.jpg"

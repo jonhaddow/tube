@@ -120,4 +120,64 @@ describe('youtubeApi uploads', () => {
 		});
 		expect(urls[0].searchParams.get('forHandle')).toBe('@BlueyOfficial');
 	});
+
+	it('lists a channel’s playlists, keeping real thumbnails and dropping empty ones', async () => {
+		const { fetcher, urls } = fake({
+			playlists: {
+				items: [
+					{
+						id: 'PL1',
+						snippet: {
+							title: 'Season 1',
+							thumbnails: { high: { url: 'https://i.ytimg.com/vi/abc12345678/hqdefault.jpg' } }
+						},
+						contentDetails: { itemCount: 12 }
+					},
+					{
+						id: 'PL2',
+						snippet: {
+							title: 'No thumb',
+							thumbnails: { default: { url: 'https://i.ytimg.com/img/no_thumbnail.jpg' } }
+						},
+						contentDetails: { itemCount: 3 }
+					},
+					{
+						id: 'PL3',
+						snippet: { title: 'Empty' },
+						contentDetails: { itemCount: 0 }
+					}
+				]
+			}
+		});
+		expect(await youtubeApi('KEY', fetcher).playlists(ID)).toEqual([
+			{
+				id: 'PL1',
+				title: 'Season 1',
+				thumb: 'https://i.ytimg.com/vi/abc12345678/hqdefault.jpg',
+				itemCount: 12
+			},
+			{
+				id: 'PL2',
+				title: 'No thumb',
+				thumb: null,
+				itemCount: 3
+			}
+		]);
+		expect(urls[0].searchParams.get('channelId')).toBe(ID);
+	});
+
+	it('lists video ids in a playlist', async () => {
+		const { fetcher, urls } = fake({
+			playlistItems: {
+				nextPageToken: 'P2',
+				items: [{ contentDetails: { videoId: 'v1' } }, { contentDetails: { videoId: 'v2' } }]
+			}
+		});
+		expect(await youtubeApi('KEY', fetcher).playlistItems('PL1', 'P1')).toEqual({
+			videoIds: ['v1', 'v2'],
+			next: 'P2'
+		});
+		expect(urls[0].searchParams.get('playlistId')).toBe('PL1');
+		expect(urls[0].searchParams.get('pageToken')).toBe('P1');
+	});
 });

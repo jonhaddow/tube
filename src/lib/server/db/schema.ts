@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Times are ISO timestamps.
 
@@ -39,7 +39,9 @@ export const channel = sqliteTable('channel', {
 	 * Where fetching its older videos got to (YouTube's page token), working back
 	 * through the whole channel a few pages per sync. Null once it's reached the start.
 	 */
-	olderPage: text('older_page')
+	olderPage: text('older_page'),
+	/** When its playlist list was last fetched (null until first check). */
+	playlistsCheckedAt: text('playlists_checked_at')
 });
 
 export type Channel = typeof channel.$inferSelect;
@@ -61,6 +63,46 @@ export const video = sqliteTable(
 );
 
 export type Video = typeof video.$inferSelect;
+
+/** A channel's YouTube playlist. */
+export const playlist = sqliteTable(
+	'playlist',
+	{
+		/** YouTube's playlist id (PL…). */
+		id: text('id').primaryKey(),
+		channelId: text('channel_id')
+			.notNull()
+			.references(() => channel.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		/** Preview thumbnail URL (i.ytimg.com/vi/… only), used before items are synced. */
+		thumb: text('thumb'),
+		/** Item count reported by YouTube (approximate until items are synced). */
+		itemCount: integer('item_count').notNull(),
+		/** Order as returned by YouTube. */
+		sortOrder: integer('sort_order').notNull(),
+		/** When its items were last fetched (null until opened or synced). */
+		checkedAt: text('checked_at')
+	},
+	(t) => [index('playlist_channel_idx').on(t.channelId, t.sortOrder)]
+);
+
+export type Playlist = typeof playlist.$inferSelect;
+
+/** Video ids in a playlist, in order. Joined with `video` on read so only allowed non-Shorts play. */
+export const playlistVideo = sqliteTable(
+	'playlist_video',
+	{
+		playlistId: text('playlist_id')
+			.notNull()
+			.references(() => playlist.id, { onDelete: 'cascade' }),
+		videoId: text('video_id').notNull(),
+		position: integer('position').notNull()
+	},
+	(t) => [
+		primaryKey({ columns: [t.playlistId, t.videoId] }),
+		index('playlist_video_order_idx').on(t.playlistId, t.position)
+	]
+);
 
 /** One row: when a sync last started, so visits start one at most every 10 minutes. */
 export const syncState = sqliteTable('sync_state', {

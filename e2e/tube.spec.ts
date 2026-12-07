@@ -107,3 +107,34 @@ test('kids can search across allowed channels and within a channel', async ({ pa
 	}
 	await expect(page.getByText('None yet')).toBeVisible();
 });
+
+test('kids can browse a channel’s playlists and return to the playlist from a video', async ({
+	page,
+	browser
+}) => {
+	await open(page, '/parent');
+	await page.getByLabel('Channel').fill('@bluey');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Added Bluey.');
+
+	const kids = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+	await open(kids, '/');
+	await kids.getByRole('link', { name: 'Bluey' }).click();
+	await kids.getByRole('link', { name: 'Playlists' }).click();
+	await expect(kids.getByRole('link', { name: /Best of Bluey/ })).toBeVisible();
+	await kids.getByRole('link', { name: /Best of Bluey/ }).click();
+	await expect(kids.getByRole('heading', { name: 'Best of Bluey' })).toBeVisible();
+	await expect(kids.locator('.videos li')).toHaveCount(2);
+
+	// Playing from a playlist returns to that playlist on Back.
+	await kids.getByRole('link', { name: /bluey episode 9/ }).click();
+	await expect(kids.getByRole('heading', { name: 'bluey episode 9' })).toBeVisible();
+	await kids.getByRole('link', { name: 'Back to Best of Bluey' }).click();
+	await expect(kids).toHaveURL(/\/c\/.+\/p\/.+/);
+	await kids.close();
+
+	await open(page, '/parent');
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText('None yet')).toBeVisible();
+});

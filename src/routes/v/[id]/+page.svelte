@@ -8,7 +8,14 @@
 	let { data }: PageProps = $props();
 	// Into this device's history, for the home page's Continue watching row.
 	$effect(() => addToHistory(data.video));
-	const channelUrl = $derived(`/c/${data.video.channelId}`);
+	const backUrl = $derived(
+		data.playlist
+			? `/c/${data.video.channelId}/p/${data.playlist.id}`
+			: `/c/${data.video.channelId}`
+	);
+	const backLabel = $derived(
+		data.playlist ? `Back to ${data.playlist.title}` : `Back to ${data.video.channelTitle}`
+	);
 </script>
 
 <svelte:head>
@@ -17,7 +24,7 @@
 
 <header class="topbar">
 	<div class="topbar-inner">
-		<a class="back" href={channelUrl} aria-label="Back to {data.video.channelTitle}">
+		<a class="back" href={backUrl} aria-label={backLabel}>
 			<BackIcon />
 		</a>
 		<Avatar src={data.video.avatar} title={data.video.channelTitle} size={40} />
@@ -30,11 +37,11 @@
 
 <main class="page">
 	{#key data.video.id}
-		<!-- No autoplay of the next one: when it ends, back to the channel. -->
+		<!-- No autoplay of the next one: when it ends, back to the playlist or channel. -->
 		<Player
 			id={data.video.id}
 			title={data.video.title}
-			onended={() => goto(channelUrl, { replaceState: true })}
+			onended={() => goto(backUrl, { replaceState: true })}
 		/>
 	{/key}
 </main>

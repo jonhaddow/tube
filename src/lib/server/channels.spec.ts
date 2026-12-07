@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addChannel,
+	channelPlaylists,
 	channelVideos,
+	ensureChannelPlaylists,
+	ensurePlaylistItems,
+	getChannel,
+	getPlaylist,
 	getVideo,
 	listChannels,
+	playlistVideos,
 	removeChannel,
 	searchAll,
 	sync,
@@ -11,7 +17,7 @@ import {
 } from './channels.ts';
 import { fakeYoutube } from './fake-youtube.ts';
 import { testDb } from './test-db.ts';
-import type { ChannelInfo } from './youtube.ts';
+import type { ChannelInfo, YouTube } from './youtube.ts';
 
 const info = (id: string, title = id): ChannelInfo => ({
 	id: `UC${id.padEnd(22, 'x')}`,
@@ -104,5 +110,57 @@ describe('channels', () => {
 		// Removing a channel removes it from search results too.
 		await removeChannel(db, bluey.id);
 		expect((await searchAll(db, 'bluey', 10)).videos).toEqual([]);
+	});
+
+	it('syncs channel playlists on demand, filters to allowed non-Short videos, and cleans up on remove', async () => {
+		const db = await testDb();
+		const bluey = info('bluey', 'Bluey');
+		await addChannel(db, fakeYoutube, bluey, new Date('2026-11-10T08:00:00Z'));
+
+		const c = (await getChannel(db, bluey.id))!;
+		await ensureChannelPlaylists(db, fakeYoutube, c, new Date('2026-11-10T08:05:00Z'));
+
+		const lists = await channelPlaylists(db, bluey.id);
+		expect(lists).toMatchObject([
+			{ title: 'Best of Bluey', count: 2 },
+			{ title: 'Bluey Specials', count: 1 }
+		]);
+		expect(await channelPlaylists(db, bluey.id, 'special')).toMatchObject([
+			{ title: 'Bluey Specials' }
+		]);
+
+		// Sync a playlist that also contains a disallowed / Short video id: only allowed videos appear.
+		const ytWithExtra: YouTube = {
+			...fakeYoutube,
+			async playlistItems(id) {
+				const base = await fakeYoutube.playlistItems(id);
+				return { videoIds: [...base.videoIds, 'disallowed1', base.videoIds[0]], next: null };
+			}
+		};
+		const pl = (await getPlaylist(db, bluey.id, lists[0].id))!;
+		await ensurePlaylistItems(db, ytWithExtra, pl, new Date('2026-11-10T08:06:00Z'));
+
+		const { videos } = await playlistVideos(db, pl.id, 10);
+		expect(videos.map((v) => v.title)).toEqual(['bluey episode 9', 'bluey episode 8']);
+
+		// Searching inside a playlist filters by title.
+		const filtered = await playlistVideos(db, pl.id, 10, 'episode 8');
+		expect(filtered.videos.map((v) => v.title)).toEqual(['bluey episode 8']);
+
+		// A checked playlist with zero playable videos is hidden from the channel's list.
+		const emptyYt: YouTube = {
+			...fakeYoutube,
+			async playlistItems() {
+				return { videoIds: ['short-only-1'], next: null };
+			}
+		};
+		const pl2 = (await getPlaylist(db, bluey.id, lists[1].id))!;
+		await ensurePlaylistItems(db, emptyYt, pl2, new Date('2026-11-10T08:07:00Z'));
+		expect((await channelPlaylists(db, bluey.id)).map((p) => p.title)).toEqual(['Best of Bluey']);
+
+		// Removing the channel cleans up playlists and playlist videos too.
+		await removeChannel(db, bluey.id);
+		expect(await getPlaylist(db, bluey.id, pl.id)).toBeNull();
+		expect((await playlistVideos(db, pl.id, 10)).videos).toEqual([]);
 	});
 });

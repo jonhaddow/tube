@@ -40,5 +40,32 @@ export const fakeYoutube: YouTube = {
 			};
 		});
 		return { videos, next: n < 2 ? String(n + 1) : null };
+	},
+	async playlists(channelId) {
+		const name = nameOf(channelId);
+		const title = name.replace(/^\w/, (c) => c.toUpperCase());
+		return [
+			{
+				id: `PL${name.padEnd(16, 'x')}1`,
+				title: `Best of ${title}`,
+				thumb: `https://i.ytimg.com/vi/${`${name.slice(0, 7)}-0`.padEnd(11, 'v')}/hqdefault.jpg`,
+				itemCount: 2
+			},
+			{
+				id: `PL${name.padEnd(16, 'x')}2`,
+				title: `${title} Specials`,
+				thumb: `https://i.ytimg.com/vi/${`${name.slice(0, 7)}-2`.padEnd(11, 'v')}/hqdefault.jpg`,
+				itemCount: 1
+			}
+		];
+	},
+	async playlistItems(playlistId) {
+		const which = playlistId.slice(-1);
+		const name = playlistId.slice(2, -1).replace(/x+$/, '');
+		const id = (k: number) => `${name.slice(0, 7)}-${k}`.padEnd(11, 'v');
+		return {
+			videoIds: which === '1' ? [id(0), id(1)] : [id(2)],
+			next: null
+		};
 	}
 };
