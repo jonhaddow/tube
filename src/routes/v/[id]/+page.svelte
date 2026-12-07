@@ -4,10 +4,12 @@
 	import BackIcon from '#lib/components/BackIcon.svelte';
 	import Player from '#lib/components/Player.svelte';
 	import { addToHistory } from '#lib/history.ts';
+	import { publishedDate } from '#lib/time.ts';
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 	// Into this device's history, for the home page's Continue watching row.
 	$effect(() => addToHistory(data.video));
+	const date = $derived(publishedDate(data.video.publishedAt));
 	const backUrl = $derived(
 		data.playlist
 			? `/c/${data.playlist.channelId}/p/${data.playlist.id}`
@@ -30,7 +32,10 @@
 		<Avatar src={data.video.avatar} title={data.video.channelTitle} size={40} />
 		<div class="meta">
 			<h1>{data.video.title}</h1>
-			<p class="muted">{data.video.channelTitle}</p>
+			<p class="muted">
+				{data.video.channelTitle}{#if date}
+					· <time datetime={data.video.publishedAt}>{date}</time>{/if}
+			</p>
 		</div>
 	</div>
 </header>

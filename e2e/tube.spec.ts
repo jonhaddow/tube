@@ -17,8 +17,10 @@ test('a grown-up adds a channel and the kids can watch it', async ({ page, brows
 	await kids.getByRole('link', { name: 'Bluey' }).click();
 	await expect(kids.getByRole('heading', { name: 'Bluey' })).toBeVisible();
 	await expect(kids.locator('.videos li')).toHaveCount(3);
+	await expect(kids.getByText('30 Oct 2026')).toBeVisible();
 	await kids.getByRole('link', { name: /bluey episode 9/ }).click();
 	await expect(kids.getByRole('heading', { name: 'bluey episode 9' })).toBeVisible();
+	await expect(kids.getByText('30 Oct 2026')).toBeVisible();
 	await expect(kids.locator('iframe')).toHaveAttribute(
 		'src',
 		/youtube-nocookie\.com\/embed\/.*enablejsapi=1/

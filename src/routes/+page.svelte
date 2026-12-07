@@ -80,6 +80,7 @@
 								id={v.id}
 								title={v.title}
 								seconds={v.seconds}
+								publishedAt={v.publishedAt}
 								position={positions[v.id]}
 								channel={v.channelTitle}
 							/>
@@ -118,7 +119,13 @@
 				<ul>
 					{#each watched as v (v.id)}
 						<li>
-							<VideoCard id={v.id} title={v.title} seconds={v.seconds} position={positions[v.id]} />
+							<VideoCard
+								id={v.id}
+								title={v.title}
+								seconds={v.seconds}
+								publishedAt={v.publishedAt}
+								position={positions[v.id]}
+							/>
 						</li>
 					{/each}
 				</ul>
