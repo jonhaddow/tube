@@ -4,7 +4,13 @@
 const KEY = 'tube:history';
 const KEEP = 30;
 
-export type Watched = { id: string; title: string; channelId: string; seconds: number };
+export type Watched = {
+	id: string;
+	title: string;
+	channelId: string;
+	seconds: number;
+	publishedAt?: string;
+};
 
 export function history(storage: Storage = localStorage): Watched[] {
 	try {
@@ -17,8 +23,11 @@ export function history(storage: Storage = localStorage): Watched[] {
 
 /** Puts a video at the front, once. */
 export function addToHistory(v: Watched, storage: Storage = localStorage) {
-	const { id, title, channelId, seconds } = v;
-	const list = [{ id, title, channelId, seconds }, ...history(storage).filter((w) => w.id !== id)];
+	const { id, title, channelId, seconds, publishedAt } = v;
+	const list = [
+		{ id, title, channelId, seconds, publishedAt },
+		...history(storage).filter((w) => w.id !== id)
+	];
 	try {
 		storage.setItem(KEY, JSON.stringify(list.slice(0, KEEP)));
 	} catch {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { clock } from '#lib/time.ts';
+	import { clock, publishedDate } from '#lib/time.ts';
 
 	// A video's thumbnail and title, linking to the player. `position` is where it
 	// was left on this device, shown as a bar.
@@ -7,6 +7,7 @@
 		id,
 		title,
 		seconds,
+		publishedAt,
 		position,
 		channel,
 		href = `/v/${id}`
@@ -14,10 +15,13 @@
 		id: string;
 		title: string;
 		seconds: number;
+		publishedAt?: string;
 		position?: number;
 		channel?: string;
 		href?: string;
 	} = $props();
+
+	const date = $derived(publishedAt ? publishedDate(publishedAt) : '');
 </script>
 
 <a class="card" {href}>
@@ -37,7 +41,13 @@
 	</span>
 	<span class="meta">
 		<span class="title">{title}</span>
-		{#if channel}<span class="channel">{channel}</span>{/if}
+		{#if channel || date}
+			<span class="sub">
+				{#if channel}<span class="channel">{channel}</span>{/if}
+				{#if channel && date}<span aria-hidden="true">·</span>{/if}
+				{#if date}<time datetime={publishedAt}>{date}</time>{/if}
+			</span>
+		{/if}
 	</span>
 </a>
 
@@ -67,11 +77,20 @@
 		height: 100%;
 		background: var(--accent);
 	}
-	.channel {
+	.sub {
+		display: flex;
+		align-items: center;
+		gap: 5px;
 		font-size: 12px;
 		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;
+	}
+	.channel {
+		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.sub time {
+		flex: none;
 	}
 </style>

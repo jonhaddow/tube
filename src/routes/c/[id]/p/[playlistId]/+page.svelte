@@ -55,6 +55,7 @@
 						id={v.id}
 						title={v.title}
 						seconds={v.seconds}
+						publishedAt={v.publishedAt}
 						position={positions[v.id]}
 						href="/v/{v.id}?p={encodeURIComponent(data.playlist.id)}"
 					/>

@@ -78,7 +78,12 @@ export async function getChannel(db: DB, id: string) {
 export async function channelVideos(db: DB, channelId: string, limit: number, query = '') {
 	const patterns = searchPatterns(query);
 	const rows = await db
-		.select({ id: video.id, title: video.title, seconds: video.seconds })
+		.select({
+			id: video.id,
+			title: video.title,
+			publishedAt: video.publishedAt,
+			seconds: video.seconds
+		})
 		.from(video)
 		.where(
 			and(
@@ -102,6 +107,7 @@ export async function searchAll(db: DB, query: string, limit: number) {
 			.select({
 				id: video.id,
 				title: video.title,
+				publishedAt: video.publishedAt,
 				seconds: video.seconds,
 				channelTitle: channel.title
 			})
@@ -128,6 +134,7 @@ export async function getVideo(db: DB, id: string) {
 		.select({
 			id: video.id,
 			title: video.title,
+			publishedAt: video.publishedAt,
 			seconds: video.seconds,
 			channelId: channel.id,
 			channelTitle: channel.title,
@@ -364,7 +371,12 @@ export async function ensurePlaylistItems(
 export async function playlistVideos(db: DB, playlistId: string, limit: number, query = '') {
 	const patterns = searchPatterns(query);
 	const rows = await db
-		.select({ id: video.id, title: video.title, seconds: video.seconds })
+		.select({
+			id: video.id,
+			title: video.title,
+			publishedAt: video.publishedAt,
+			seconds: video.seconds
+		})
 		.from(playlistVideo)
 		.innerJoin(video, eq(playlistVideo.videoId, video.id))
 		.innerJoin(channel, eq(video.channelId, channel.id))
