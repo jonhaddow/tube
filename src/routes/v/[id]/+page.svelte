@@ -10,7 +10,7 @@
 	$effect(() => addToHistory(data.video));
 	const backUrl = $derived(
 		data.playlist
-			? `/c/${data.video.channelId}/p/${data.playlist.id}`
+			? `/c/${data.playlist.channelId}/p/${data.playlist.id}`
 			: `/c/${data.video.channelId}`
 	);
 	const backLabel = $derived(

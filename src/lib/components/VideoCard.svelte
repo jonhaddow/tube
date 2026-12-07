@@ -42,21 +42,6 @@
 </a>
 
 <style>
-	.thumb {
-		position: relative;
-		display: block;
-		aspect-ratio: 16 / 9;
-		background: #000;
-		overflow: hidden;
-	}
-	/* hqdefault is 4:3 with black bars above and below: centred in 16:9, they're cut off. */
-	.thumb img {
-		position: absolute;
-		top: 50%;
-		width: 100%;
-		aspect-ratio: 4 / 3;
-		transform: translateY(-50%);
-	}
 	.length {
 		position: absolute;
 		right: 8px;
@@ -81,22 +66,6 @@
 		display: block;
 		height: 100%;
 		background: var(--accent);
-	}
-	.meta {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 11px 13px 13px;
-	}
-	.title {
-		font-size: 14px;
-		font-weight: 600;
-		line-height: 1.35;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
 	}
 	.channel {
 		font-size: 12px;

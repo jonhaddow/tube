@@ -189,74 +189,6 @@ export async function removeChannel(db: DB, id: string) {
 	]);
 }
 
-/** Fetches a channel's playlists from YouTube and syncs them into D1. */
-export async function syncChannelPlaylists(
-	db: DB,
-	yt: YouTube,
-	channelId: string,
-	now = new Date()
-) {
-	const items = await yt.playlists(channelId);
-	const ops: Parameters<DB['batch']>[0][number][] = [];
-
-	const ids = items.map((p) => p.id);
-	if (ids.length) {
-		ops.push(
-			db
-				.delete(playlistVideo)
-				.where(
-					sql`${playlistVideo.playlistId} IN (SELECT ${playlist.id} FROM ${playlist} WHERE ${playlist.channelId} = ${channelId} AND ${notInArray(playlist.id, ids)})`
-				),
-			db
-				.delete(playlist)
-				.where(and(eq(playlist.channelId, channelId), notInArray(playlist.id, ids)))
-		);
-	} else {
-		ops.push(
-			db
-				.delete(playlistVideo)
-				.where(
-					sql`${playlistVideo.playlistId} IN (SELECT ${playlist.id} FROM ${playlist} WHERE ${playlist.channelId} = ${channelId})`
-				),
-			db.delete(playlist).where(eq(playlist.channelId, channelId))
-		);
-	}
-
-	const rows = items.map((p, sortOrder) => ({
-		id: p.id,
-		channelId,
-		title: p.title,
-		thumb: p.thumb,
-		itemCount: p.itemCount,
-		sortOrder
-	}));
-	for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_UPSERT) {
-		ops.push(
-			db
-				.insert(playlist)
-				.values(rows.slice(i, i + ROWS_PER_PLAYLIST_UPSERT))
-				.onConflictDoUpdate({
-					target: playlist.id,
-					set: {
-						title: sql`excluded.title`,
-						thumb: sql`excluded.thumb`,
-						itemCount: sql`excluded.item_count`,
-						sortOrder: sql`excluded.sort_order`
-					}
-				})
-		);
-	}
-
-	ops.push(
-		db
-			.update(channel)
-			.set({ playlistsCheckedAt: now.toISOString() })
-			.where(eq(channel.id, channelId))
-	);
-	const [first, ...rest] = ops;
-	if (first !== undefined) await db.batch([first, ...rest]);
-}
-
 /** Refreshes a channel's playlist list if never checked or stale (6h); keeps cached data on API error. */
 export async function ensureChannelPlaylists(
 	db: DB,
@@ -266,7 +198,48 @@ export async function ensureChannelPlaylists(
 ) {
 	if (!isStale(c.playlistsCheckedAt, now)) return;
 	try {
-		await syncChannelPlaylists(db, yt, c.id, now);
+		const items = await yt.playlists(c.id);
+		const ids = items.map((p) => p.id);
+		const stale = ids.length
+			? and(eq(playlist.channelId, c.id), notInArray(playlist.id, ids))
+			: eq(playlist.channelId, c.id);
+
+		const rows = items.map((p, sortOrder) => ({
+			id: p.id,
+			channelId: c.id,
+			title: p.title,
+			thumb: p.thumb,
+			itemCount: p.itemCount,
+			sortOrder
+		}));
+		const upserts = [];
+		for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_UPSERT) {
+			upserts.push(
+				db
+					.insert(playlist)
+					.values(rows.slice(i, i + ROWS_PER_PLAYLIST_UPSERT))
+					.onConflictDoUpdate({
+						target: playlist.id,
+						set: {
+							title: sql`excluded.title`,
+							thumb: sql`excluded.thumb`,
+							itemCount: sql`excluded.item_count`,
+							sortOrder: sql`excluded.sort_order`
+						}
+					})
+			);
+		}
+
+		await db.batch([
+			db
+				.delete(playlistVideo)
+				.where(
+					sql`${playlistVideo.playlistId} IN (SELECT ${playlist.id} FROM ${playlist} WHERE ${stale})`
+				),
+			db.delete(playlist).where(stale),
+			...upserts,
+			db.update(channel).set({ playlistsCheckedAt: now.toISOString() }).where(eq(channel.id, c.id))
+		]);
 	} catch (e) {
 		console.error('Playlist list sync failed', e);
 	}
@@ -339,38 +312,21 @@ export async function getPlaylist(db: DB, channelId: string, playlistId: string)
 	return p ?? null;
 }
 
-/** Fetches up to 200 video ids for a playlist and replaces its cached order in D1. */
-export async function syncPlaylistItems(db: DB, yt: YouTube, playlistId: string, now = new Date()) {
-	const seen = new Set<string>();
-	const ids: string[] = [];
-	let page: string | null = null;
-	for (let i = 0; i < MAX_PLAYLIST_PAGES; i++) {
-		const res = await yt.playlistItems(playlistId, page);
-		for (const id of res.videoIds) {
-			if (!seen.has(id)) {
-				seen.add(id);
-				ids.push(id);
-			}
-		}
-		if (!res.next) break;
-		page = res.next;
-	}
-
-	const ops: Parameters<DB['batch']>[0][number][] = [
-		db.delete(playlistVideo).where(eq(playlistVideo.playlistId, playlistId))
-	];
-	const rows = ids.map((videoId, position) => ({ playlistId, videoId, position }));
-	for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_VIDEO) {
-		ops.push(db.insert(playlistVideo).values(rows.slice(i, i + ROWS_PER_PLAYLIST_VIDEO)));
-	}
-	ops.push(
-		db.update(playlist).set({ checkedAt: now.toISOString() }).where(eq(playlist.id, playlistId))
-	);
-	const [first, ...rest] = ops;
-	if (first !== undefined) await db.batch([first, ...rest]);
+/** An allowed channel's playlist containing `videoId`, for returning from the player. */
+export async function getVideoPlaylist(db: DB, videoId: string, playlistId: string) {
+	const [p] = await db
+		.select({ id: playlist.id, title: playlist.title, channelId: channel.id })
+		.from(playlist)
+		.innerJoin(channel, eq(playlist.channelId, channel.id))
+		.innerJoin(
+			playlistVideo,
+			and(eq(playlistVideo.playlistId, playlist.id), eq(playlistVideo.videoId, videoId))
+		)
+		.where(eq(playlist.id, playlistId));
+	return p ?? null;
 }
 
-/** Refreshes a playlist's items if never checked or stale (6h); keeps cached items on API error. */
+/** Refreshes a playlist's items (up to 200) if never checked or stale (6h); keeps cached items on API error. */
 export async function ensurePlaylistItems(
 	db: DB,
 	yt: YouTube,
@@ -379,7 +335,26 @@ export async function ensurePlaylistItems(
 ) {
 	if (!isStale(p.checkedAt, now)) return;
 	try {
-		await syncPlaylistItems(db, yt, p.id, now);
+		const seen = new Set<string>();
+		let page: string | null = null;
+		for (let i = 0; i < MAX_PLAYLIST_PAGES; i++) {
+			const res = await yt.playlistItems(p.id, page);
+			for (const id of res.videoIds) seen.add(id);
+			if (!res.next) break;
+			page = res.next;
+		}
+
+		const rows = [...seen].map((videoId, position) => ({ playlistId: p.id, videoId, position }));
+		const inserts = [];
+		for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_VIDEO) {
+			inserts.push(db.insert(playlistVideo).values(rows.slice(i, i + ROWS_PER_PLAYLIST_VIDEO)));
+		}
+
+		await db.batch([
+			db.delete(playlistVideo).where(eq(playlistVideo.playlistId, p.id)),
+			...inserts,
+			db.update(playlist).set({ checkedAt: now.toISOString() }).where(eq(playlist.id, p.id))
+		]);
 	} catch (e) {
 		console.error('Playlist items sync failed', e);
 	}

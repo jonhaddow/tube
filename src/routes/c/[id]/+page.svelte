@@ -12,9 +12,12 @@
 	let positions = $state<Record<string, number>>({});
 	onMount(() => (positions = allPositions()));
 
-	// Light up the tapped tab immediately while the server loads.
+	// Light up the tapped tab immediately on same-page tab switches (not when opening a playlist).
 	const activeTab = $derived(
-		(navigating.to?.url ?? page.url).searchParams.get('tab') === 'playlists'
+		(navigating.to?.url.pathname === page.url.pathname
+			? navigating.to.url
+			: page.url
+		).searchParams.get('tab') === 'playlists'
 			? 'playlists'
 			: 'videos'
 	);
@@ -230,19 +233,8 @@
 	.playlists .card {
 		position: relative;
 	}
-	.thumb {
-		position: relative;
-		display: block;
-		aspect-ratio: 16 / 9;
+	.playlists .thumb {
 		background: var(--surface-2);
-		overflow: hidden;
-	}
-	.thumb img {
-		position: absolute;
-		top: 50%;
-		width: 100%;
-		aspect-ratio: 4 / 3;
-		transform: translateY(-50%);
 	}
 	.placeholder {
 		position: absolute;
@@ -264,18 +256,5 @@
 		color: #fff;
 		background: rgb(0 0 0 / 0.8);
 		border-radius: 6px;
-	}
-	.meta {
-		padding: 11px 13px 13px;
-	}
-	.title {
-		font-size: 14px;
-		font-weight: 600;
-		line-height: 1.35;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
-		overflow: hidden;
 	}
 </style>

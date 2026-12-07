@@ -104,6 +104,21 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 		}));
 	}
 
+	async function playlistItems(
+		playlistId: string,
+		page?: string | null
+	): Promise<PlaylistItemsPage> {
+		const list = await get<PlaylistItems>('playlistItems', {
+			part: 'contentDetails',
+			fields: 'nextPageToken,items/contentDetails/videoId',
+			playlistId,
+			maxResults: '50',
+			...(page ? { pageToken: page } : {})
+		});
+		const videoIds = (list?.items ?? []).map((i) => i.contentDetails.videoId);
+		return { videoIds, next: list?.nextPageToken ?? null };
+	}
+
 	return {
 		async channel(input) {
 			const parsed = parseChannelInput(input);
@@ -129,14 +144,7 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 
 		async uploads(channelId, page) {
 			// UULF… is the channel's uploads without Shorts (UU… has them all).
-			const list = await get<PlaylistItems>('playlistItems', {
-				part: 'contentDetails',
-				fields: 'nextPageToken,items/contentDetails/videoId',
-				playlistId: `UULF${channelId.slice(2)}`,
-				maxResults: '50',
-				...(page ? { pageToken: page } : {})
-			});
-			const ids = (list?.items ?? []).map((i) => i.contentDetails.videoId);
+			const { videoIds: ids, next } = await playlistItems(`UULF${channelId.slice(2)}`, page);
 			if (!ids.length) return { videos: [], next: null };
 			// The playlist doesn't say which can be embedded, or how long they are.
 			const details = await get<VideoList>('videos', {
@@ -162,7 +170,7 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 					publishedAt: v.snippet.publishedAt,
 					seconds: durationSeconds(v.contentDetails.duration)
 				}));
-			return { videos, next: list?.nextPageToken ?? null };
+			return { videos, next };
 		},
 
 		async playlists(channelId) {
@@ -191,16 +199,6 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 				});
 		},
 
-		async playlistItems(playlistId, page) {
-			const list = await get<PlaylistItems>('playlistItems', {
-				part: 'contentDetails',
-				fields: 'nextPageToken,items/contentDetails/videoId',
-				playlistId,
-				maxResults: '50',
-				...(page ? { pageToken: page } : {})
-			});
-			const videoIds = (list?.items ?? []).map((i) => i.contentDetails.videoId);
-			return { videoIds, next: list?.nextPageToken ?? null };
-		}
+		playlistItems
 	};
 }
