@@ -33,8 +33,10 @@
 		<div class="meta">
 			<h1>{data.video.title}</h1>
 			<p class="muted">
-				{data.video.channelTitle}{#if date}
-					· <time datetime={data.video.publishedAt}>{date}</time>{/if}
+				<span class="channel">{data.video.channelTitle}</span>{#if date}
+					<span aria-hidden="true">·</span>
+					<time datetime={data.video.publishedAt}>{date}</time>
+				{/if}
 			</p>
 		</div>
 	</div>
@@ -70,10 +72,19 @@
 		overflow: hidden;
 	}
 	.meta p {
+		display: flex;
+		align-items: center;
+		gap: 5px;
 		margin: 2px 0 0;
 		font-size: 12.5px;
 		white-space: nowrap;
 		overflow: hidden;
+	}
+	.meta .channel {
+		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.meta time {
+		flex: none;
 	}
 </style>

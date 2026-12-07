@@ -43,7 +43,7 @@
 		<span class="title">{title}</span>
 		{#if channel || date}
 			<span class="sub">
-				{#if channel}<span>{channel}</span>{/if}
+				{#if channel}<span class="channel">{channel}</span>{/if}
 				{#if channel && date}<span aria-hidden="true">·</span>{/if}
 				{#if date}<time datetime={publishedAt}>{date}</time>{/if}
 			</span>
@@ -85,9 +85,8 @@
 		color: var(--muted);
 		white-space: nowrap;
 		overflow: hidden;
-		text-overflow: ellipsis;
 	}
-	.sub span:first-child {
+	.channel {
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
