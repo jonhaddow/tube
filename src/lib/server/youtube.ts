@@ -11,6 +11,8 @@ export type ChannelInfo = {
 };
 export type VideoInfo = { id: string; title: string; publishedAt: string; seconds: number };
 export type UploadsPage = { videos: VideoInfo[]; next: string | null };
+export type PlaylistInfo = { id: string; title: string; thumb: string | null; itemCount: number };
+export type PlaylistItemsPage = { videoIds: string[]; next: string | null };
 
 export interface YouTube {
 	/** The channel a link, @handle or channel id points at, or null if it isn't one. */
@@ -19,6 +21,10 @@ export interface YouTube {
 	search(q: string): Promise<ChannelInfo[]>;
 	/** A page of a channel's uploads, newest first, with the token for the next (older) page. */
 	uploads(channelId: string, page?: string | null): Promise<UploadsPage>;
+	/** A channel's playlists (first page of up to 50). */
+	playlists(channelId: string): Promise<PlaylistInfo[]>;
+	/** A page of video ids in a playlist, in playlist order. */
+	playlistItems(playlistId: string, page?: string | null): Promise<PlaylistItemsPage>;
 }
 
 const API = 'https://www.googleapis.com/youtube/v3';
@@ -29,11 +35,18 @@ type Region = { allowed?: string[]; blocked?: string[] };
 const watchableHere = (r?: Region) =>
 	!r || (!r.blocked?.includes(REGION) && (!r.allowed || r.allowed.includes(REGION)));
 
-type Thumbs = { default?: { url: string }; medium?: { url: string } };
+type Thumbs = { default?: { url: string }; medium?: { url: string }; high?: { url: string } };
 type ChannelList = {
 	items?: { id: string; snippet: { title: string; customUrl?: string; thumbnails?: Thumbs } }[];
 };
 type SearchList = { items?: { snippet: { channelId: string } }[] };
+type PlaylistList = {
+	items?: {
+		id: string;
+		snippet: { title: string; thumbnails?: Thumbs };
+		contentDetails?: { itemCount?: number };
+	}[];
+};
 type PlaylistItems = { nextPageToken?: string; items?: { contentDetails: { videoId: string } }[] };
 type VideoList = {
 	items?: {
@@ -91,6 +104,21 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 		}));
 	}
 
+	async function playlistItems(
+		playlistId: string,
+		page?: string | null
+	): Promise<PlaylistItemsPage> {
+		const list = await get<PlaylistItems>('playlistItems', {
+			part: 'contentDetails',
+			fields: 'nextPageToken,items/contentDetails/videoId',
+			playlistId,
+			maxResults: '50',
+			...(page ? { pageToken: page } : {})
+		});
+		const videoIds = (list?.items ?? []).map((i) => i.contentDetails.videoId);
+		return { videoIds, next: list?.nextPageToken ?? null };
+	}
+
 	return {
 		async channel(input) {
 			const parsed = parseChannelInput(input);
@@ -116,14 +144,7 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 
 		async uploads(channelId, page) {
 			// UULF… is the channel's uploads without Shorts (UU… has them all).
-			const list = await get<PlaylistItems>('playlistItems', {
-				part: 'contentDetails',
-				fields: 'nextPageToken,items/contentDetails/videoId',
-				playlistId: `UULF${channelId.slice(2)}`,
-				maxResults: '50',
-				...(page ? { pageToken: page } : {})
-			});
-			const ids = (list?.items ?? []).map((i) => i.contentDetails.videoId);
+			const { videoIds: ids, next } = await playlistItems(`UULF${channelId.slice(2)}`, page);
 			if (!ids.length) return { videos: [], next: null };
 			// The playlist doesn't say which can be embedded, or how long they are.
 			const details = await get<VideoList>('videos', {
@@ -149,7 +170,35 @@ export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 					publishedAt: v.snippet.publishedAt,
 					seconds: durationSeconds(v.contentDetails.duration)
 				}));
-			return { videos, next: list?.nextPageToken ?? null };
-		}
+			return { videos, next };
+		},
+
+		async playlists(channelId) {
+			const list = await get<PlaylistList>('playlists', {
+				part: 'snippet,contentDetails',
+				fields:
+					'items(id,snippet(title,thumbnails(high/url,medium/url,default/url)),contentDetails/itemCount)',
+				channelId,
+				maxResults: '50'
+			});
+			return (list?.items ?? [])
+				.filter((p) => p.snippet.title && (p.contentDetails?.itemCount ?? 0) > 0)
+				.map((p) => {
+					const raw =
+						p.snippet.thumbnails?.high?.url ??
+						p.snippet.thumbnails?.medium?.url ??
+						p.snippet.thumbnails?.default?.url ??
+						null;
+					return {
+						id: p.id,
+						title: p.snippet.title,
+						// Only keep real YouTube video thumbnails (allowed by CSP, skips no_thumbnail.jpg).
+						thumb: raw?.startsWith('https://i.ytimg.com/vi/') ? raw : null,
+						itemCount: p.contentDetails?.itemCount ?? 0
+					};
+				});
+		},
+
+		playlistItems
 	};
 }

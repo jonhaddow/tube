@@ -6,6 +6,7 @@ import { parseChannelInput } from './youtube.ts';
 
 /** The name a made-up channel id was made from. */
 const nameOf = (id: string) => id.slice(2).replace(/x+$/, '');
+const videoId = (name: string, k: number) => `${name.slice(0, 7)}-${k}`.padEnd(11, 'v');
 
 function made(name: string): ChannelInfo {
 	const slug = name.replace(/^@/, '').replace(/[^\w]/g, '').slice(0, 20) || 'channel';
@@ -33,12 +34,38 @@ export const fakeYoutube: YouTube = {
 			const k = n * 3 + i;
 			const name = nameOf(channelId);
 			return {
-				id: `${name.slice(0, 7)}-${k}`.padEnd(11, 'v'),
+				id: videoId(name, k),
 				title: `${name} episode ${9 - k}`,
 				publishedAt: new Date(Date.UTC(2026, 9, 30 - k)).toISOString(),
 				seconds: 300 + k * 61
 			};
 		});
 		return { videos, next: n < 2 ? String(n + 1) : null };
+	},
+	async playlists(channelId) {
+		const name = nameOf(channelId);
+		const title = name.replace(/^\w/, (c) => c.toUpperCase());
+		return [
+			{
+				id: `PL${name.padEnd(16, 'x')}1`,
+				title: `Best of ${title}`,
+				thumb: `https://i.ytimg.com/vi/${videoId(name, 0)}/hqdefault.jpg`,
+				itemCount: 2
+			},
+			{
+				id: `PL${name.padEnd(16, 'x')}2`,
+				title: `${title} Specials`,
+				thumb: `https://i.ytimg.com/vi/${videoId(name, 2)}/hqdefault.jpg`,
+				itemCount: 1
+			}
+		];
+	},
+	async playlistItems(playlistId) {
+		const which = playlistId.slice(-1);
+		const name = playlistId.slice(2, -1).replace(/x+$/, '');
+		return {
+			videoIds: which === '1' ? [videoId(name, 0), videoId(name, 1)] : [videoId(name, 2)],
+			next: null
+		};
 	}
 };

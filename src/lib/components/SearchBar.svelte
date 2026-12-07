@@ -6,8 +6,14 @@
 	let {
 		value = '',
 		placeholder = 'Search…',
-		label = 'Search'
-	}: { value?: string; placeholder?: string; label?: string } = $props();
+		label = 'Search',
+		params = {}
+	}: {
+		value?: string;
+		placeholder?: string;
+		label?: string;
+		params?: Record<string, string>;
+	} = $props();
 
 	let text = $state(untrack(() => value));
 	let submitted = untrack(() => value);
@@ -29,8 +35,8 @@
 		const q = raw.trim();
 		if (q === submitted) return;
 		submitted = q;
-		const base = page.url.pathname;
-		const target = q ? `${base}?q=${encodeURIComponent(q)}` : base;
+		const qs = new URLSearchParams({ ...params, ...(q ? { q } : {}) }).toString();
+		const target = qs ? `${page.url.pathname}?${qs}` : page.url.pathname;
 		void goto(target, { replace: true, reset: false }).then(() => window.scrollTo(0, 0));
 	}
 
@@ -55,6 +61,9 @@
 </script>
 
 <form class="search" method="GET" action={page.url.pathname} {onsubmit}>
+	{#each Object.entries(params) as [k, v] (k)}
+		<input type="hidden" name={k} value={v} />
+	{/each}
 	<svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 		<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2" />
 		<path
