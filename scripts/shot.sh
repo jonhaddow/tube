@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT=5188
-if [ "${1:-}" = "--stop" ]; then pkill -f "vite dev --port $PORT" || true; exit 0; fi
+if [ "${1:-}" = "--stop" ]; then pids=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true); [ -n "$pids" ] && kill $pids || true; exit 0; fi
 if ! curl -s -o /dev/null "http://localhost:$PORT/login"; then
 	./e2e/reset-db.sh
 	FAKE_YOUTUBE=1 E2E_DB=.wrangler/e2e/v3 setsid npx vite dev --port $PORT --strictPort > /tmp/tube-shot-dev.log 2>&1 &
