@@ -57,7 +57,9 @@ export const video = sqliteTable(
 		title: text('title').notNull(),
 		publishedAt: text('published_at').notNull(),
 		/** Length in seconds. */
-		seconds: integer('seconds').notNull()
+		seconds: integer('seconds').notNull(),
+		/** When a grown-up banned this video (null when allowed). */
+		bannedAt: text('banned_at')
 	},
 	(t) => [index('video_channel_idx').on(t.channelId, t.publishedAt)]
 );
@@ -81,7 +83,9 @@ export const playlist = sqliteTable(
 		/** Order as returned by YouTube. */
 		sortOrder: integer('sort_order').notNull(),
 		/** When its items were last fetched (null until opened or synced). */
-		checkedAt: text('checked_at')
+		checkedAt: text('checked_at'),
+		/** When a grown-up banned this playlist and its videos (null when allowed). */
+		bannedAt: text('banned_at')
 	},
 	(t) => [index('playlist_channel_idx').on(t.channelId, t.sortOrder)]
 );
@@ -100,7 +104,8 @@ export const playlistVideo = sqliteTable(
 	},
 	(t) => [
 		primaryKey({ columns: [t.playlistId, t.videoId] }),
-		index('playlist_video_order_idx').on(t.playlistId, t.position)
+		index('playlist_video_order_idx').on(t.playlistId, t.position),
+		index('playlist_video_video_idx').on(t.videoId)
 	]
 );
 

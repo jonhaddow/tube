@@ -140,3 +140,65 @@ test('kids can browse a channel’s playlists and return to the playlist from a 
 	await page.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('None yet')).toBeVisible();
 });
+
+test('a grown-up can ban individual videos and bulk-ban playlists', async ({ page, browser }) => {
+	await open(page, '/parent');
+	await page.getByLabel('Channel').fill('@bluey');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByRole('status')).toHaveText('Added Bluey.');
+
+	// Management pages require sign-in.
+	const kids = await browser.newPage({ storageState: { cookies: [], origins: [] } });
+	await kids.goto('/parent/c/UCblueyxxxxxxxxxxxxxxxxx');
+	await expect(kids).toHaveURL(/\/login\?next=%2Fparent%2Fc%2F/);
+
+	// Open the channel manager and ban one video.
+	await page.getByRole('link', { name: 'Manage' }).click();
+	await expect(page.getByRole('heading', { name: 'Bluey' })).toBeVisible();
+	const ep7Row = page.locator('.rows li', { hasText: 'bluey episode 7' });
+	await ep7Row.getByRole('button', { name: 'Ban' }).click();
+	await expect(ep7Row.getByRole('button', { name: 'Unban' })).toBeVisible();
+
+	// Kids can no longer see it or open its URL.
+	await open(kids, '/');
+	await kids.getByRole('link', { name: 'Bluey' }).click();
+	await expect(kids.locator('.videos li')).toHaveCount(2);
+	await expect(kids.getByText('bluey episode 7')).toHaveCount(0);
+	const res = await kids.goto('/v/bluey-2vvvv');
+	expect(res?.status()).toBe(404);
+
+	// Bulk-ban playlists from the Playlists tab.
+	await page.getByRole('link', { name: 'Playlists' }).click();
+	await expect(page.getByText('Best of Bluey')).toBeVisible();
+	await page.getByLabel('Select all (2)').check();
+	await page.getByRole('button', { name: 'Ban selected (2)' }).click();
+	await expect(page.getByRole('status')).toContainText('Banned 2 playlists.');
+
+	// Both playlists and their videos are hidden from kids (ep7 was already banned too).
+	await open(kids, '/');
+	await expect(kids.getByText('No channels yet')).toBeVisible();
+
+	// Grown-ups' home shows the banned summary.
+	await open(page, '/parent');
+	await expect(
+		page.getByText('0 videos, fetching older ones… · 3 banned, 2 banned playlists')
+	).toBeVisible();
+
+	// Unban Best of Bluey: episodes 9 and 8 come back, ep7 stays banned.
+	await page.getByRole('link', { name: 'Manage' }).click();
+	await page.getByRole('link', { name: 'Playlists' }).click();
+	const bestRow = page.locator('.rows li', { hasText: 'Best of Bluey' });
+	await bestRow.getByRole('button', { name: 'Unban' }).click();
+	await expect(bestRow.getByRole('button', { name: 'Ban' })).toBeVisible();
+
+	await open(kids, '/');
+	await kids.getByRole('link', { name: 'Bluey' }).click();
+	await expect(kids.locator('.videos li')).toHaveCount(2);
+	await expect(kids.getByText('bluey episode 9')).toBeVisible();
+	await kids.close();
+
+	await open(page, '/parent');
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText('None yet')).toBeVisible();
+});
