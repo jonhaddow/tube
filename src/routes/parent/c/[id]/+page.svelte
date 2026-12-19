@@ -88,11 +88,11 @@
 	const someSelected = $derived(data.playlists.some((p) => selected.has(p.id)));
 	const selectedCount = $derived(data.playlists.filter((p) => selected.has(p.id)).length);
 	// Use server state (not optimistic overrides) so submitting never unmounts the active form/button.
-	const selectedAllowedCount = $derived(
-		data.playlists.filter((p) => selected.has(p.id) && !p.bannedAt).length
+	const selectedAllowedIds = $derived(
+		data.playlists.filter((p) => selected.has(p.id) && !p.bannedAt).map((p) => p.id)
 	);
-	const selectedBannedCount = $derived(
-		data.playlists.filter((p) => selected.has(p.id) && Boolean(p.bannedAt)).length
+	const selectedBannedIds = $derived(
+		data.playlists.filter((p) => selected.has(p.id) && Boolean(p.bannedAt)).map((p) => p.id)
 	);
 
 	function toggleAll(checked: boolean) {
@@ -259,42 +259,36 @@
 					</span>
 				</label>
 				{#if selectedCount > 0}
-					<form
-						method="POST"
-						class="bulk-actions"
-						use:enhance={(ev) => {
-							const intent =
-								(ev.submitter as HTMLButtonElement | null)?.dataset.intent === 'unban'
-									? false
-									: true;
-							const ids = [...selected];
-							return playlistAction(ids, intent, true)(ev);
-						}}
-					>
-						{#each [...selected] as id (id)}
-							<input type="hidden" name="ids" value={id} />
-						{/each}
-						{#if selectedAllowedCount > 0}
-							<button
-								class="btn small danger"
-								formaction={playlistActionUrl('banPlaylists')}
-								data-intent="ban"
-								disabled={bulkBusy}
+					<div class="bulk-actions">
+						{#if selectedAllowedIds.length > 0}
+							<form
+								method="POST"
+								action={playlistActionUrl('banPlaylists')}
+								use:enhance={(ev) => playlistAction(selectedAllowedIds, true, true)(ev)}
 							>
-								{bulkBusy ? 'Banning…' : `Ban selected (${selectedAllowedCount})`}
-							</button>
+								{#each selectedAllowedIds as id (id)}
+									<input type="hidden" name="ids" value={id} />
+								{/each}
+								<button class="btn small danger" disabled={bulkBusy}>
+									{bulkBusy ? 'Banning…' : `Ban selected (${selectedAllowedIds.length})`}
+								</button>
+							</form>
 						{/if}
-						{#if selectedBannedCount > 0}
-							<button
-								class="btn small"
-								formaction={playlistActionUrl('unbanPlaylists')}
-								data-intent="unban"
-								disabled={bulkBusy}
+						{#if selectedBannedIds.length > 0}
+							<form
+								method="POST"
+								action={playlistActionUrl('unbanPlaylists')}
+								use:enhance={(ev) => playlistAction(selectedBannedIds, false, true)(ev)}
 							>
-								Unban selected ({selectedBannedCount})
-							</button>
+								{#each selectedBannedIds as id (id)}
+									<input type="hidden" name="ids" value={id} />
+								{/each}
+								<button class="btn small" disabled={bulkBusy}>
+									Unban selected ({selectedBannedIds.length})
+								</button>
+							</form>
 						{/if}
-					</form>
+					</div>
 				{/if}
 			</div>
 
@@ -414,14 +408,25 @@
 							{@const busy = busyVideos.has(v.id)}
 							{@const date = publishedDate(v.publishedAt)}
 							<li class:is-banned={hidden}>
-								<a class="mini-thumb" href="/v/{v.id}" aria-label="Watch {v.title}">
-									<img
-										src="https://i.ytimg.com/vi/{v.id}/hqdefault.jpg"
-										alt=""
-										loading="lazy"
-										referrerpolicy="no-referrer"
-									/>
-								</a>
+								{#if hidden}
+									<span class="mini-thumb">
+										<img
+											src="https://i.ytimg.com/vi/{v.id}/hqdefault.jpg"
+											alt=""
+											loading="lazy"
+											referrerpolicy="no-referrer"
+										/>
+									</span>
+								{:else}
+									<a class="mini-thumb" href="/v/{v.id}" aria-label="Watch {v.title}">
+										<img
+											src="https://i.ytimg.com/vi/{v.id}/hqdefault.jpg"
+											alt=""
+											loading="lazy"
+											referrerpolicy="no-referrer"
+										/>
+									</a>
+								{/if}
 								<span class="info">
 									<strong>{v.title}</strong>
 									<span class="sub">
@@ -479,7 +484,13 @@
 				{:else if data.q}
 					<p class="empty-inline muted">
 						No videos matching “{data.q}”.
-						<a href={filterHref(data.show === 'banned' ? 'banned' : 'all')}>Clear search</a>
+						<a
+							href={data.show !== 'all'
+								? `/parent/c/${data.channel.id}?show=${data.show}`
+								: `/parent/c/${data.channel.id}`}
+						>
+							Clear search
+						</a>
 					</p>
 				{:else if data.show === 'banned'}
 					<p class="empty-inline muted">No banned videos on {data.channel.title}.</p>

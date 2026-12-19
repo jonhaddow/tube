@@ -21,7 +21,8 @@ function parseShow(raw: string | null): VideoFilter {
 }
 
 function playlistIds(formData: FormData): string[] {
-	return [...formData.getAll('ids'), ...formData.getAll('id')]
+	return formData
+		.getAll('ids')
 		.map((v) => String(v).trim())
 		.filter(Boolean);
 }

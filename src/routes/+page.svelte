@@ -9,13 +9,24 @@
 	import type { PageProps } from './$types';
 	let { data }: PageProps = $props();
 
-	// Watched on this device, newest first. Not from channels since removed: those won't play.
+	// Watched on this device, newest first. Drop removed channels right away, then banned/deleted videos.
 	let watched = $state<Watched[]>([]);
 	let positions = $state<Record<string, number>>({});
 	onMount(() => {
-		const allowed = new Set(data.channels.map((c) => c.id));
-		watched = history().filter((v) => allowed.has(v.channelId));
+		const allowedChannels = new Set(data.channels.map((c) => c.id));
+		const initial = history().filter((v) => allowedChannels.has(v.channelId));
+		watched = initial;
 		positions = allPositions();
+		if (!initial.length) return;
+		const ids = initial.map((v) => v.id).join(',');
+		fetch(`/api/allowed?ids=${encodeURIComponent(ids)}`)
+			.then((r) => (r.ok ? (r.json() as Promise<{ allowed: string[] }>) : null))
+			.then((body) => {
+				if (!body) return;
+				const ok = new Set(body.allowed);
+				watched = watched.filter((v) => ok.has(v.id));
+			})
+			.catch(() => {});
 	});
 </script>
 

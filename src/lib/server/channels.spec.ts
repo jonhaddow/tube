@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addChannel,
+	allowedVideoIds,
 	banPlaylists,
 	channelPlaylists,
 	channelVideos,
@@ -244,6 +245,10 @@ describe('channels', () => {
 		// Ban ep9: hidden everywhere on the kids' side.
 		expect(await setVideoBanned(db, bluey.id, ep9.id, true, t0)).toBe(true);
 		expect(await getVideo(db, ep9.id)).toBeNull();
+		expect(await allowedVideoIds(db, [ep9.id, ep8.id, ep7.id, 'missing'])).toEqual([
+			ep8.id,
+			ep7.id
+		]);
 		expect((await channelVideos(db, bluey.id, 10)).videos.map((v) => v.id)).toEqual([
 			ep8.id,
 			ep7.id
@@ -352,8 +357,14 @@ describe('channels', () => {
 		await ensureChannelPlaylists(db, emptyListsYt, c, new Date('2026-11-11T00:00:00Z'));
 		expect((await parentChannelPlaylists(db, bluey.id)).filter((p) => p.bannedAt)).toHaveLength(2);
 
+		// Re-banning already banned playlists reports 0 newly banned; unbanning only counts banned ones.
+		expect(
+			await banPlaylists(db, ytWithOlder, bluey.id, [bestOf.id, specials.id], t0)
+		).toMatchObject({ banned: 0, synced: 0 });
+
 		// Unbanning Best of Bluey restores ep8, keeps ep9 manually banned and ep7 banned via Specials.
 		expect(await unbanPlaylists(db, bluey.id, [bestOf.id])).toBe(1);
+		expect(await unbanPlaylists(db, bluey.id, [bestOf.id])).toBe(0);
 		expect(await getVideo(db, ep8.id)).not.toBeNull();
 		expect(await getVideo(db, ep9.id)).toBeNull();
 		expect(await getVideo(db, ep7.id)).toBeNull();

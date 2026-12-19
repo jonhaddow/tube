@@ -18,8 +18,8 @@ const ROWS_PER_PLAYLIST_VIDEO = 30;
 const MAX_PLAYLIST_PAGES = 4;
 /** Max pages of 50 items fetched when a grown-up bans or refreshes a playlist (500 items). */
 const MAX_BAN_PLAYLIST_PAGES = 10;
-/** Total playlistItems pages per bulk-ban request (stays under Workers' 50 subrequest limit). */
-const BAN_SYNC_PAGE_BUDGET = 24;
+/** Total playlistItems pages per bulk-ban request (headroom under Workers' 50 subrequest limit). */
+const BAN_SYNC_PAGE_BUDGET = 16;
 /** Max ids per IN (...) clause to stay under D1's 100 bound values limit. */
 const IDS_PER_UPDATE = 90;
 /** Cap search tokens so queries stay well under D1's bound-value limit. */
@@ -262,6 +262,18 @@ export async function getVideo(db: DB, id: string) {
 		.innerJoin(channel, eq(video.channelId, channel.id))
 		.where(and(eq(video.id, id), notBannedVideo));
 	return v ?? null;
+}
+
+/** Which of these video ids are allowed and not banned (used to prune Continue watching). */
+export async function allowedVideoIds(db: DB, ids: string[]) {
+	const unique = [...new Set(ids.filter(Boolean))].slice(0, 30);
+	if (!unique.length) return [];
+	const rows = await db
+		.select({ id: video.id })
+		.from(video)
+		.innerJoin(channel, eq(video.channelId, channel.id))
+		.where(and(inArray(video.id, unique), notBannedVideo));
+	return rows.map((r) => r.id);
 }
 
 /** Bans or unbans a single video on the given channel. Returns true if a row matched. */
@@ -594,9 +606,12 @@ export async function banPlaylists(
 	if (!target.length) return result;
 
 	const stamp = now.toISOString();
-	const targetIds = target.map((p) => p.id);
-	for (const batch of chunk(targetIds, IDS_PER_UPDATE)) {
-		await db
+	const newlyBannedIds = new Set<string>();
+	for (const batch of chunk(
+		target.map((p) => p.id),
+		IDS_PER_UPDATE
+	)) {
+		const updated = await db
 			.update(playlist)
 			.set({ bannedAt: stamp })
 			.where(
@@ -605,14 +620,16 @@ export async function banPlaylists(
 					inArray(playlist.id, batch),
 					isNull(playlist.bannedAt)
 				)
-			);
+			)
+			.returning({ id: playlist.id });
+		for (const row of updated) newlyBannedIds.add(row.id);
 	}
-	result.banned = target.length;
+	result.banned = newlyBannedIds.size;
 
 	let pagesLeft = BAN_SYNC_PAGE_BUDGET;
 	let consecutiveFailures = 0;
 	for (const p of target) {
-		if (!isStale(p.checkedAt, now)) continue;
+		if (!newlyBannedIds.has(p.id) || !isStale(p.checkedAt, now)) continue;
 		if (pagesLeft <= 0 || consecutiveFailures >= 2) {
 			result.pendingSync++;
 			continue;
@@ -645,7 +662,13 @@ export async function unbanPlaylists(db: DB, channelId: string, playlistIds: str
 		const updated = await db
 			.update(playlist)
 			.set({ bannedAt: null })
-			.where(and(eq(playlist.channelId, channelId), inArray(playlist.id, batch)))
+			.where(
+				and(
+					eq(playlist.channelId, channelId),
+					inArray(playlist.id, batch),
+					isNotNull(playlist.bannedAt)
+				)
+			)
 			.returning({ id: playlist.id });
 		unbanned += updated.length;
 	}
