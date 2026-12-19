@@ -6,6 +6,17 @@
 	let { data, form }: PageProps = $props();
 	let busy = $state(false);
 
+	function summary(c: (typeof data.channels)[number]) {
+		const base = `${c.videos} videos${c.fetchingOlder ? ', fetching older ones…' : ''}`;
+		const banned = [
+			c.bannedVideos ? `${c.bannedVideos} banned` : '',
+			c.bannedPlaylists
+				? `${c.bannedPlaylists} banned playlist${c.bannedPlaylists === 1 ? '' : 's'}`
+				: ''
+		].filter(Boolean);
+		return banned.length ? `${base} · ${banned.join(', ')}` : base;
+	}
+
 	const submitting: SubmitFunction = () => {
 		busy = true;
 		return async ({ update }) => {
@@ -90,11 +101,10 @@
 						<li>
 							<Avatar src={c.avatar} title={c.title} size={46} />
 							<span class="who">
-								<a href="/c/{c.id}"><strong>{c.title}</strong></a>
-								<span class="muted">
-									{c.videos} videos{c.fetchingOlder ? ', fetching older ones…' : ''}
-								</span>
+								<a href="/parent/c/{c.id}"><strong>{c.title}</strong></a>
+								<span class="muted">{summary(c)}</span>
 							</span>
+							<a class="btn small" href="/parent/c/{c.id}">Manage</a>
 							<form
 								method="POST"
 								action="?/remove"
@@ -159,9 +169,27 @@
 	.list li {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: 10px;
 		padding: 12px 0;
 		border-top: 1px solid var(--border);
+	}
+	@media (max-width: 480px) {
+		.list li {
+			flex-wrap: wrap;
+		}
+		.list .who {
+			flex-basis: calc(100% - 60px);
+		}
+		.list .btn {
+			flex: 1;
+		}
+		.list form {
+			flex: 1;
+			display: flex;
+		}
+		.list form .btn {
+			width: 100%;
+		}
 	}
 	.results li:first-child,
 	.list li:first-child {

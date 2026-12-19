@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addChannel,
+	banPlaylists,
 	channelPlaylists,
 	channelVideos,
 	ensureChannelPlaylists,
@@ -9,12 +10,18 @@ import {
 	getPlaylist,
 	getVideo,
 	getVideoPlaylist,
+	kidsChannels,
 	listChannels,
+	parentChannelPlaylists,
+	parentChannelVideos,
 	playlistVideos,
 	removeChannel,
 	searchAll,
+	setVideoBanned,
 	sync,
-	syncIfDue
+	syncChannelPlaylist,
+	syncIfDue,
+	unbanPlaylists
 } from './channels.ts';
 import { fakeYoutube } from './fake-youtube.ts';
 import { testDb } from './test-db.ts';
@@ -211,5 +218,170 @@ describe('channels', () => {
 		await removeChannel(db, bluey.id);
 		expect(await getPlaylist(db, bluey.id, pl.id)).toBeNull();
 		expect((await playlistVideos(db, pl.id, 10)).videos).toEqual([]);
+	});
+
+	it('bans and unbans individual videos across all kids queries and survives sync', async () => {
+		const db = await testDb();
+		const bluey = info('bluey', 'Bluey');
+		const other = info('blocks', 'Blocks');
+		const t0 = new Date('2026-11-10T08:00:00Z');
+		await addChannel(db, fakeYoutube, bluey, t0);
+		await addChannel(db, fakeYoutube, other, t0);
+
+		const c = (await getChannel(db, bluey.id))!;
+		await ensureChannelPlaylists(db, fakeYoutube, c, t0);
+		const [pl] = await channelPlaylists(db, bluey.id);
+		await ensurePlaylistItems(db, fakeYoutube, (await getPlaylist(db, bluey.id, pl.id))!, t0);
+
+		const all = (await channelVideos(db, bluey.id, 10)).videos;
+		expect(all).toHaveLength(3);
+		const [ep9, ep8, ep7] = all;
+
+		// Cross-channel ban is rejected.
+		expect(await setVideoBanned(db, other.id, ep9.id, true, t0)).toBe(false);
+		expect(await getVideo(db, ep9.id)).not.toBeNull();
+
+		// Ban ep9: hidden everywhere on the kids' side.
+		expect(await setVideoBanned(db, bluey.id, ep9.id, true, t0)).toBe(true);
+		expect(await getVideo(db, ep9.id)).toBeNull();
+		expect((await channelVideos(db, bluey.id, 10)).videos.map((v) => v.id)).toEqual([
+			ep8.id,
+			ep7.id
+		]);
+		expect((await searchAll(db, 'bluey episode 9', 10)).videos).toEqual([]);
+		expect((await playlistVideos(db, pl.id, 10)).videos.map((v) => v.id)).toEqual([ep8.id]);
+		expect((await channelPlaylists(db, bluey.id))[0]).toMatchObject({
+			count: 1,
+			thumb: `https://i.ytimg.com/vi/${ep8.id}/hqdefault.jpg`
+		});
+
+		// Grown-ups still see it with accurate counts.
+		const listed = (await listChannels(db)).find((r) => r.id === bluey.id)!;
+		expect(listed).toMatchObject({ videos: 2, bannedVideos: 1, bannedPlaylists: 0 });
+		const bannedView = await parentChannelVideos(db, bluey.id, 10, { show: 'banned' });
+		expect(bannedView.counts).toEqual({ all: 3, allowed: 2, banned: 1 });
+		expect(bannedView.videos.map((v) => v.id)).toEqual([ep9.id]);
+
+		// Syncing newest videos again keeps it banned.
+		await sync(db, fakeYoutube, new Date('2026-11-10T16:00:00Z'));
+		expect(await getVideo(db, ep9.id)).toBeNull();
+
+		// Banning all remaining videos hides the channel from the kids' home page.
+		for (const v of (await channelVideos(db, bluey.id, 20)).videos) {
+			await setVideoBanned(db, bluey.id, v.id, true, t0);
+		}
+		expect((await kidsChannels(db)).map((ch) => ch.title)).toEqual(['Blocks']);
+
+		// Unbanning ep9 restores it and the channel.
+		expect(await setVideoBanned(db, bluey.id, ep9.id, false, t0)).toBe(true);
+		expect(await getVideo(db, ep9.id)).not.toBeNull();
+		expect((await kidsChannels(db)).map((ch) => ch.title)).toEqual(['Blocks', 'Bluey']);
+	});
+
+	it('bans and unbans playlists in bulk, preserves manual bans, and hides newly synced videos', async () => {
+		const db = await testDb();
+		const bluey = info('bluey', 'Bluey');
+		const other = info('blocks', 'Blocks');
+		const t0 = new Date('2026-11-10T08:00:00Z');
+		await addChannel(db, fakeYoutube, bluey, t0);
+		await addChannel(db, fakeYoutube, other, t0);
+
+		const c = (await getChannel(db, bluey.id))!;
+		await ensureChannelPlaylists(db, fakeYoutube, c, t0);
+		const plList = await parentChannelPlaylists(db, bluey.id);
+		const [bestOf, specials] = plList;
+
+		const [ep9, ep8, ep7] = (await channelVideos(db, bluey.id, 10)).videos;
+
+		// Manually ban ep9 before banning the playlist containing ep9 and ep8.
+		await setVideoBanned(db, bluey.id, ep9.id, true, t0);
+
+		// Also include an older video (not yet in D1) in the Specials playlist.
+		const ytWithOlder: YouTube = {
+			...fakeYoutube,
+			async playlistItems(id) {
+				if (id === specials.id) {
+					return { videoIds: [ep7.id, 'bluey--3vvv'], next: null };
+				}
+				return fakeYoutube.playlistItems(id);
+			}
+		};
+
+		// Cross-channel ban is ignored.
+		expect(await banPlaylists(db, ytWithOlder, other.id, [bestOf.id], t0)).toMatchObject({
+			banned: 0
+		});
+
+		// Bulk ban both playlists at once (neither has been synced yet).
+		const res = await banPlaylists(db, ytWithOlder, bluey.id, [bestOf.id, specials.id], t0);
+		expect(res).toEqual({
+			banned: 2,
+			synced: 2,
+			failedSync: 0,
+			pendingSync: 0,
+			truncated: 0
+		});
+
+		// Both playlists and all their videos are hidden from kids.
+		expect(await channelPlaylists(db, bluey.id)).toEqual([]);
+		expect(await getPlaylist(db, bluey.id, bestOf.id)).toBeNull();
+		expect(await getVideoPlaylist(db, ep8.id, bestOf.id)).toBeNull();
+		expect((await playlistVideos(db, bestOf.id, 10)).videos).toEqual([]);
+		expect((await channelVideos(db, bluey.id, 10)).videos).toEqual([]);
+		expect(await getVideo(db, ep8.id)).toBeNull();
+
+		// Grown-ups see banned playlists and which playlist hides each video.
+		const listed = (await listChannels(db)).find((r) => r.id === bluey.id)!;
+		expect(listed).toMatchObject({ videos: 0, bannedVideos: 3, bannedPlaylists: 2 });
+		const parentVids = await parentChannelVideos(db, bluey.id, 10, { show: 'banned' });
+		expect(parentVids.videos.find((v) => v.id === ep8.id)?.bannedPlaylists).toEqual([
+			'Best of Bluey'
+		]);
+
+		// Older page sync brings in 'bluey--3vvv', which is already in banned Specials -> stays hidden.
+		await sync(db, fakeYoutube, new Date('2026-11-10T08:10:00Z'));
+		expect(await getVideo(db, 'bluey--3vvv')).toBeNull();
+
+		// Refreshing playlists when YouTube omits banned ones must NOT prune them.
+		const emptyListsYt: YouTube = {
+			...fakeYoutube,
+			async playlists() {
+				return [];
+			}
+		};
+		await ensureChannelPlaylists(db, emptyListsYt, c, new Date('2026-11-11T00:00:00Z'));
+		expect((await parentChannelPlaylists(db, bluey.id)).filter((p) => p.bannedAt)).toHaveLength(2);
+
+		// Unbanning Best of Bluey restores ep8, keeps ep9 manually banned and ep7 banned via Specials.
+		expect(await unbanPlaylists(db, bluey.id, [bestOf.id])).toBe(1);
+		expect(await getVideo(db, ep8.id)).not.toBeNull();
+		expect(await getVideo(db, ep9.id)).toBeNull();
+		expect(await getVideo(db, ep7.id)).toBeNull();
+		expect((await channelPlaylists(db, bluey.id)).map((p) => p.title)).toEqual(['Best of Bluey']);
+	});
+
+	it('still bans a playlist when YouTube fails and lets grown-ups sync items later', async () => {
+		const db = await testDb();
+		const bluey = info('bluey', 'Bluey');
+		const t0 = new Date('2026-11-10T08:00:00Z');
+		await addChannel(db, fakeYoutube, bluey, t0);
+		await ensureChannelPlaylists(db, fakeYoutube, (await getChannel(db, bluey.id))!, t0);
+		const [bestOf] = await parentChannelPlaylists(db, bluey.id);
+
+		const failingYt: YouTube = {
+			...fakeYoutube,
+			async playlistItems() {
+				throw new Error('YouTube 503');
+			}
+		};
+		const res = await banPlaylists(db, failingYt, bluey.id, [bestOf.id], t0);
+		expect(res).toMatchObject({ banned: 1, synced: 0, failedSync: 1 });
+		expect(await getPlaylist(db, bluey.id, bestOf.id)).toBeNull();
+		expect((await parentChannelPlaylists(db, bluey.id))[0].checkedAt).toBeNull();
+
+		// Retry item sync via syncChannelPlaylist.
+		const synced = await syncChannelPlaylist(db, fakeYoutube, bluey.id, bestOf.id, t0);
+		expect(synced).toMatchObject({ ok: true, truncated: false });
+		expect((await channelVideos(db, bluey.id, 10)).videos).toHaveLength(1);
 	});
 });
