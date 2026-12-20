@@ -9,6 +9,7 @@ import { youtube } from '#lib/server/youtube-client.ts';
 import type { PageServerLoad } from './$types';
 
 const PAGE = 48;
+const MAX_N = 480;
 
 export const load: PageServerLoad = async ({ params, url, locals }) => {
 	const c = await getChannel(locals.db, params.id);
@@ -32,13 +33,15 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	}
 
 	// "More videos" asks for the next lot on top (?n=96), so Back keeps the place.
-	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), 5000);
+	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), MAX_N);
+	const list = await channelVideos(locals.db, c.id, n, q);
 	return {
 		channel,
 		tab,
 		q,
 		playlists: [],
-		...(await channelVideos(locals.db, c.id, n, q)),
+		...list,
+		more: list.more && n < MAX_N,
 		next: n + PAGE
 	};
 };

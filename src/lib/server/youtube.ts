@@ -86,8 +86,11 @@ export function durationSeconds(iso: string) {
 /** The real API. Throws on failure, with YouTube's status in the message. */
 export function youtubeApi(key: string, fetcher: Fetch = fetch): YouTube {
 	async function get<T>(path: string, params: Record<string, string>): Promise<T | null> {
-		const url = `${API}/${path}?${new URLSearchParams({ ...params, key })}`;
-		const res = await fetcher(url, { headers: { accept: 'application/json' } });
+		const url = `${API}/${path}?${new URLSearchParams(params)}`;
+		const res = await fetcher(url, {
+			headers: { accept: 'application/json', 'x-goog-api-key': key },
+			signal: AbortSignal.timeout(10_000)
+		});
 		// A channel with no long videos has no uploads playlist.
 		if (res.status === 404) return null;
 		if (!res.ok) throw new Error(`YouTube answered ${res.status}`);

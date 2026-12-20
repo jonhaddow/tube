@@ -13,11 +13,11 @@ export const GET: RequestHandler = async ({ url, cookies, locals }) => {
 
 	const u = await findAllowedUser(locals.db, result.email);
 	if (!u) {
-		console.warn('Sign-in refused: not on the allowlist', result.email);
+		console.warn('Sign-in refused: not on the allowlist');
 		redirect(303, '/login?error=not-allowed');
 	}
 
-	console.log('Signed in', u.email);
+	console.log('Signed in user', u.id);
 	const { token, expiresAt } = await createSession(locals.db, u.id);
 	setSessionCookie(cookies, token, expiresAt);
 	redirect(303, next);
