@@ -356,7 +356,7 @@ export async function removeChannel(db: DB, id: string) {
 export async function ensureChannelPlaylists(
 	db: DB,
 	yt: YouTube,
-	c: { id: string; playlistsCheckedAt: string | null; playlistsAttemptedAt?: string | null },
+	c: { id: string; playlistsCheckedAt: string | null; playlistsAttemptedAt: string | null },
 	now = new Date()
 ) {
 	if (!shouldRetry(c.playlistsCheckedAt, c.playlistsAttemptedAt, now)) return;
@@ -412,7 +412,8 @@ export async function ensureChannelPlaylists(
 		await db
 			.update(channel)
 			.set({ playlistsAttemptedAt: now.toISOString() })
-			.where(eq(channel.id, c.id));
+			.where(eq(channel.id, c.id))
+			.catch((err) => console.error('Failed to record playlist list backoff', err));
 	}
 }
 
@@ -592,7 +593,8 @@ async function syncPlaylistItems(
 		await db
 			.update(playlist)
 			.set({ attemptedAt: now.toISOString() })
-			.where(eq(playlist.id, playlistId));
+			.where(eq(playlist.id, playlistId))
+			.catch((err) => console.error('Failed to record playlist items backoff', err));
 		return { ok: false, pages, truncated: false };
 	}
 }
@@ -601,7 +603,7 @@ async function syncPlaylistItems(
 export async function ensurePlaylistItems(
 	db: DB,
 	yt: YouTube,
-	p: { id: string; checkedAt: string | null; attemptedAt?: string | null },
+	p: { id: string; checkedAt: string | null; attemptedAt: string | null },
 	now = new Date()
 ) {
 	if (!shouldRetry(p.checkedAt, p.attemptedAt, now)) return;
