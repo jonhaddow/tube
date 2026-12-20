@@ -9,6 +9,8 @@
 	// Only served on tube.app.haddow.me (sign-in sends people back there).
 	"workers_dev": false,
 	"routes": [{ "pattern": "tube.app.haddow.me", "custom_domain": true }],
+	// Run near the EU D1 database (EEUR/MXP) instead of hopping from LHR per query.
+	"placement": { "mode": "smart" },
 	// Keeps request logs and console output (Workers Logs, free tier) for debugging.
 	"observability": {
 		"enabled": true
