@@ -7,6 +7,8 @@ import type { ChannelInfo, VideoInfo, YouTube } from './youtube.ts';
 const SYNC_EVERY_MINUTES = 10;
 /** How often a channel's newest videos are fetched again. */
 const REFRESH_HOURS = 6;
+/** Cooldown after a failed playlist API call before public visits retry it. */
+const ERROR_BACKOFF_MINUTES = 15;
 /** Pages of 50 videos per sync: each is two YouTube calls and a few D1 queries. */
 const PAGES_PER_SYNC = 5;
 /** D1 allows 100 bound values per query; a video row has 5. */
@@ -50,6 +52,14 @@ function isStale(checkedAt: string | null, now: Date) {
 	if (!checkedAt) return true;
 	const cutoff = new Date(now.getTime() - REFRESH_HOURS * 3_600_000).toISOString();
 	return checkedAt < cutoff;
+}
+
+function shouldRetry(checkedAt: string | null, attemptedAt: string | null | undefined, now: Date) {
+	if (attemptedAt) {
+		const retryAfter = new Date(now.getTime() - ERROR_BACKOFF_MINUTES * 60_000).toISOString();
+		if (attemptedAt >= retryAfter) return false;
+	}
+	return isStale(checkedAt, now);
 }
 
 /** Splits a query into escaped SQL LIKE patterns (all words must match). */
@@ -346,10 +356,10 @@ export async function removeChannel(db: DB, id: string) {
 export async function ensureChannelPlaylists(
 	db: DB,
 	yt: YouTube,
-	c: { id: string; playlistsCheckedAt: string | null },
+	c: { id: string; playlistsCheckedAt: string | null; playlistsAttemptedAt: string | null },
 	now = new Date()
 ) {
-	if (!isStale(c.playlistsCheckedAt, now)) return;
+	if (!shouldRetry(c.playlistsCheckedAt, c.playlistsAttemptedAt, now)) return;
 	try {
 		const items = await yt.playlists(c.id);
 		const ids = items.map((p) => p.id);
@@ -392,10 +402,18 @@ export async function ensureChannelPlaylists(
 				),
 			db.delete(playlist).where(stale),
 			...upserts,
-			db.update(channel).set({ playlistsCheckedAt: now.toISOString() }).where(eq(channel.id, c.id))
+			db
+				.update(channel)
+				.set({ playlistsCheckedAt: now.toISOString(), playlistsAttemptedAt: null })
+				.where(eq(channel.id, c.id))
 		]);
 	} catch (e) {
 		console.error('Playlist list sync failed', e);
+		await db
+			.update(channel)
+			.set({ playlistsAttemptedAt: now.toISOString() })
+			.where(eq(channel.id, c.id))
+			.catch((err) => console.error('Failed to record playlist list backoff', err));
 	}
 }
 
@@ -504,6 +522,7 @@ export async function getPlaylist(db: DB, channelId: string, playlistId: string)
 			id: playlist.id,
 			title: playlist.title,
 			checkedAt: playlist.checkedAt,
+			attemptedAt: playlist.attemptedAt,
 			channelId: channel.id,
 			channelTitle: channel.title,
 			avatar: channel.avatar,
@@ -563,11 +582,19 @@ async function syncPlaylistItems(
 		await db.batch([
 			db.delete(playlistVideo).where(eq(playlistVideo.playlistId, playlistId)),
 			...inserts,
-			db.update(playlist).set({ checkedAt: now.toISOString() }).where(eq(playlist.id, playlistId))
+			db
+				.update(playlist)
+				.set({ checkedAt: now.toISOString(), attemptedAt: null })
+				.where(eq(playlist.id, playlistId))
 		]);
 		return { ok: true, pages, truncated };
 	} catch (e) {
 		console.error('Playlist items sync failed', e);
+		await db
+			.update(playlist)
+			.set({ attemptedAt: now.toISOString() })
+			.where(eq(playlist.id, playlistId))
+			.catch((err) => console.error('Failed to record playlist items backoff', err));
 		return { ok: false, pages, truncated: false };
 	}
 }
@@ -576,10 +603,10 @@ async function syncPlaylistItems(
 export async function ensurePlaylistItems(
 	db: DB,
 	yt: YouTube,
-	p: { id: string; checkedAt: string | null },
+	p: { id: string; checkedAt: string | null; attemptedAt: string | null },
 	now = new Date()
 ) {
-	if (!isStale(p.checkedAt, now)) return;
+	if (!shouldRetry(p.checkedAt, p.attemptedAt, now)) return;
 	await syncPlaylistItems(db, yt, p.id, now, MAX_PLAYLIST_PAGES);
 }
 

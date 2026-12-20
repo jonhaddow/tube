@@ -41,7 +41,9 @@ export const channel = sqliteTable('channel', {
 	 */
 	olderPage: text('older_page'),
 	/** When its playlist list was last fetched (null until first check). */
-	playlistsCheckedAt: text('playlists_checked_at')
+	playlistsCheckedAt: text('playlists_checked_at'),
+	/** When its playlist list fetch last failed (short cooldown before retrying). */
+	playlistsAttemptedAt: text('playlists_attempted_at')
 });
 
 export type Channel = typeof channel.$inferSelect;
@@ -84,6 +86,8 @@ export const playlist = sqliteTable(
 		sortOrder: integer('sort_order').notNull(),
 		/** When its items were last fetched (null until opened or synced). */
 		checkedAt: text('checked_at'),
+		/** When its items fetch last failed (short cooldown before retrying). */
+		attemptedAt: text('attempted_at'),
 		/** When a grown-up banned this playlist and its videos (null when allowed). */
 		bannedAt: text('banned_at')
 	},
