@@ -181,11 +181,34 @@ describe('channels', () => {
 		await ensureChannelPlaylists(db, throwingYt, freshChannel, new Date('2026-11-10T10:00:00Z'));
 		await ensurePlaylistItems(db, throwingYt, freshPl, new Date('2026-11-10T10:00:00Z'));
 
-		// After 6h, API errors keep cached playlists and items intact.
+		// After 6h, API errors keep cached playlists and items intact and set a 15-min backoff.
 		await ensureChannelPlaylists(db, throwingYt, freshChannel, new Date('2026-11-10T16:00:00Z'));
 		await ensurePlaylistItems(db, throwingYt, freshPl, new Date('2026-11-10T16:00:00Z'));
 		expect(await channelPlaylists(db, bluey.id)).toHaveLength(2);
 		expect((await playlistVideos(db, pl.id, 10)).videos).toHaveLength(2);
+
+		let retried = 0;
+		const countingYt: YouTube = {
+			...fakeYoutube,
+			async playlists() {
+				retried++;
+				return fakeYoutube.playlists(bluey.id);
+			},
+			async playlistItems(id, page) {
+				retried++;
+				return fakeYoutube.playlistItems(id, page);
+			}
+		};
+		const backedOffCh = (await getChannel(db, bluey.id))!;
+		const backedOffPl = (await getPlaylist(db, bluey.id, pl.id))!;
+		await ensureChannelPlaylists(db, countingYt, backedOffCh, new Date('2026-11-10T16:05:00Z'));
+		await ensurePlaylistItems(db, countingYt, backedOffPl, new Date('2026-11-10T16:05:00Z'));
+		expect(retried).toBe(0);
+		await ensureChannelPlaylists(db, countingYt, backedOffCh, new Date('2026-11-10T16:16:00Z'));
+		await ensurePlaylistItems(db, countingYt, backedOffPl, new Date('2026-11-10T16:16:00Z'));
+		expect(retried).toBe(2);
+		expect((await getChannel(db, bluey.id))!.playlistsAttemptedAt).toBeNull();
+		expect((await getPlaylist(db, bluey.id, pl.id))!.attemptedAt).toBeNull();
 
 		// A checked playlist with zero playable videos is hidden from the channel's list.
 		const emptyYt: YouTube = {
