@@ -45,13 +45,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event);
-	// Fetch videos in the background after a visit, at most every 10 minutes.
-	if (event.request.method === 'GET' && !path.startsWith('/auth/'))
+	const type = response.headers.get('content-type') ?? '';
+	// Fetch videos in the background after a successful HTML visit, at most every 10 minutes.
+	if (
+		event.request.method === 'GET' &&
+		response.ok &&
+		type.startsWith('text/html') &&
+		!path.startsWith('/auth/')
+	)
 		waitUntil(syncIfDue(db, youtube()).catch((e: unknown) => console.error('Sync failed', e)));
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
 	// Pages name this build's files, which the next deploy deletes. Without this,
 	// iOS reopens the home-screen app from a cached page whose CSS and JS are gone.
-	if (response.headers.get('content-type')?.startsWith('text/html'))
+	// Also keep /parent JSON data out of shared/browser caches.
+	if (type.startsWith('text/html') || /^\/parent(\/|$)/.test(path))
 		response.headers.set('Cache-Control', 'no-store');
 	return response;
 };

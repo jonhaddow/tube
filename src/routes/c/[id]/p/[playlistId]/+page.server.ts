@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 	if (!p) error(404, 'No such playlist');
 	await ensurePlaylistItems(locals.db, youtube(), p);
 
-	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), 5000);
+	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), 480);
 	const q = (url.searchParams.get('q') ?? '').trim();
 	return {
 		playlist: {

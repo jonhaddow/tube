@@ -52,7 +52,8 @@
 
 		const hello = () => send({ event: 'listening', id: 1, channel: 'widget' });
 		const onmessage = (e: MessageEvent) => {
-			if (e.source !== el.contentWindow || typeof e.data !== 'string') return;
+			if (e.origin !== YOUTUBE || e.source !== el.contentWindow || typeof e.data !== 'string')
+				return;
 			type Info = {
 				duration?: unknown;
 				currentTime?: unknown;
