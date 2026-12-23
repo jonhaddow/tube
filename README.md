@@ -19,7 +19,7 @@ Kids browse channels and watch videos with no sign-in. Grown-ups sign in to add 
 ```sh
 npm install
 npm run db:migrate:local
-npx wrangler d1 execute tube --local --command "INSERT INTO user (email, name) VALUES ('you@example.com', 'You')"
+npx wrangler d1 execute household --local --command "INSERT INTO tube_user (email, name) VALUES ('you@example.com', 'You')"
 cp .dev.vars.example .dev.vars   # add YOUTUBE_API_KEY for real channels; without it they're made up
 npm run dev    # the login page has dev-only "Sign in as" buttons
 ```

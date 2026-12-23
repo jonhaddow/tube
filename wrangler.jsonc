@@ -23,11 +23,12 @@
 	"preview_urls": false,
 	"d1_databases": [
 		{
-			// Created with --jurisdiction eu, so the data stays in the EU.
+			// Shared EU household database; tables and migrations are prefixed with tube_.
 			"binding": "DB",
-			"database_name": "tube",
-			"database_id": "329e4d93-d0b5-4ac7-ac50-7e0bc2813774",
-			"migrations_dir": "drizzle"
+			"database_name": "household",
+			"database_id": "6724b5a2-ca6d-4e95-b211-0b81319419d5",
+			"migrations_dir": "drizzle",
+			"migrations_table": "d1_migrations_tube"
 		}
 	]
 }
