@@ -425,14 +425,14 @@ export async function channelPlaylists(db: DB, channelId: string, query = '') {
 		FROM ${playlistVideo} pv
 		INNER JOIN ${video} v ON v.id = pv.video_id
 		INNER JOIN ${channel} c ON c.id = v.channel_id
-		WHERE pv.playlist_id = "playlist"."id" AND ${notBannedVideoV}
+		WHERE pv.playlist_id = "tube_playlist"."id" AND ${notBannedVideoV}
 	)`;
 	const firstVideoId = sql<string | null>`(
 		SELECT pv.video_id
 		FROM ${playlistVideo} pv
 		INNER JOIN ${video} v ON v.id = pv.video_id
 		INNER JOIN ${channel} c ON c.id = v.channel_id
-		WHERE pv.playlist_id = "playlist"."id" AND ${notBannedVideoV}
+		WHERE pv.playlist_id = "tube_playlist"."id" AND ${notBannedVideoV}
 		ORDER BY pv.position ASC
 		LIMIT 1
 	)`;
@@ -474,13 +474,13 @@ export async function parentChannelPlaylists(db: DB, channelId: string, query = 
 		SELECT COUNT(*)
 		FROM ${playlistVideo} pv
 		INNER JOIN ${video} v ON v.id = pv.video_id
-		WHERE pv.playlist_id = "playlist"."id"
+		WHERE pv.playlist_id = "tube_playlist"."id"
 	)`;
 	const firstVideoId = sql<string | null>`(
 		SELECT pv.video_id
 		FROM ${playlistVideo} pv
 		INNER JOIN ${video} v ON v.id = pv.video_id
-		WHERE pv.playlist_id = "playlist"."id"
+		WHERE pv.playlist_id = "tube_playlist"."id"
 		ORDER BY pv.position ASC
 		LIMIT 1
 	)`;
