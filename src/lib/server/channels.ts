@@ -312,7 +312,8 @@ async function saveVideos(db: DB, channelId: string, videos: VideoInfo[]) {
 				.values(rows.slice(i, i + ROWS_PER_INSERT))
 				.onConflictDoUpdate({
 					target: video.id,
-					set: { title: sql`excluded.title`, seconds: sql`excluded.seconds` }
+					set: { title: sql`excluded.title`, seconds: sql`excluded.seconds` },
+					setWhere: sql`${video.title} != excluded.title OR ${video.seconds} != excluded.seconds`
 				})
 		);
 	}
@@ -389,7 +390,8 @@ export async function ensureChannelPlaylists(
 							thumb: sql`excluded.thumb`,
 							itemCount: sql`excluded.item_count`,
 							sortOrder: sql`excluded.sort_order`
-						}
+						},
+						setWhere: sql`${playlist.title} != excluded.title OR ${playlist.thumb} IS NOT excluded.thumb OR ${playlist.itemCount} != excluded.item_count OR ${playlist.sortOrder} != excluded.sort_order`
 					})
 			);
 		}
@@ -573,20 +575,33 @@ async function syncPlaylistItems(
 			if (i === maxPages - 1) truncated = true;
 		}
 
-		const rows = [...seen].map((videoId, position) => ({ playlistId, videoId, position }));
-		const inserts = [];
-		for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_VIDEO) {
-			inserts.push(db.insert(playlistVideo).values(rows.slice(i, i + ROWS_PER_PLAYLIST_VIDEO)));
-		}
+		const nextIds = [...seen];
+		const existing = await db
+			.select({ videoId: playlistVideo.videoId })
+			.from(playlistVideo)
+			.where(eq(playlistVideo.playlistId, playlistId))
+			.orderBy(asc(playlistVideo.position));
+		const unchanged =
+			existing.length === nextIds.length && existing.every((r, i) => r.videoId === nextIds[i]);
+		const updatePlaylist = db
+			.update(playlist)
+			.set({ checkedAt: now.toISOString(), attemptedAt: null })
+			.where(eq(playlist.id, playlistId));
 
-		await db.batch([
-			db.delete(playlistVideo).where(eq(playlistVideo.playlistId, playlistId)),
-			...inserts,
-			db
-				.update(playlist)
-				.set({ checkedAt: now.toISOString(), attemptedAt: null })
-				.where(eq(playlist.id, playlistId))
-		]);
+		if (unchanged) {
+			await updatePlaylist;
+		} else {
+			const rows = nextIds.map((videoId, position) => ({ playlistId, videoId, position }));
+			const inserts = [];
+			for (let i = 0; i < rows.length; i += ROWS_PER_PLAYLIST_VIDEO) {
+				inserts.push(db.insert(playlistVideo).values(rows.slice(i, i + ROWS_PER_PLAYLIST_VIDEO)));
+			}
+			await db.batch([
+				db.delete(playlistVideo).where(eq(playlistVideo.playlistId, playlistId)),
+				...inserts,
+				updatePlaylist
+			]);
+		}
 		return { ok: true, pages, truncated };
 	} catch (e) {
 		console.error('Playlist items sync failed', e);

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
 	addChannel,
@@ -417,5 +418,49 @@ describe('channels', () => {
 		const synced = await syncChannelPlaylist(db, fakeYoutube, bluey.id, bestOf.id, t0);
 		expect(synced).toMatchObject({ ok: true, truncated: false });
 		expect((await channelVideos(db, bluey.id, 10)).videos).toHaveLength(1);
+	});
+
+	it('skips DB writes for unchanged videos, playlists, and playlist items on refresh', async () => {
+		const db = await testDb();
+		const totalChanges = async () =>
+			(await db.all<{ n: number }>(sql`select total_changes() as n`))[0].n;
+		const bluey = info('bluey', 'Bluey');
+		const t0 = new Date('2026-11-10T08:00:00Z');
+		const t1 = new Date('2026-11-10T15:00:00Z');
+		await addChannel(db, fakeYoutube, bluey, t0);
+		await sync(db, fakeYoutube, new Date('2026-11-10T08:05:00Z'));
+		await ensureChannelPlaylists(db, fakeYoutube, (await getChannel(db, bluey.id))!, t0);
+		const [pl] = await channelPlaylists(db, bluey.id);
+		await ensurePlaylistItems(db, fakeYoutube, (await getPlaylist(db, bluey.id, pl.id))!, t0);
+
+		// Refreshing unchanged videos after 6h only updates channel.checkedAt (1 row).
+		const beforeSync = await totalChanges();
+		await sync(db, fakeYoutube, t1);
+		expect(await totalChanges()).toBe(beforeSync + 1);
+
+		// Refreshing unchanged channel playlists after 6h only updates channel.playlistsCheckedAt (1 row).
+		const beforeLists = await totalChanges();
+		await ensureChannelPlaylists(db, fakeYoutube, (await getChannel(db, bluey.id))!, t1);
+		expect(await totalChanges()).toBe(beforeLists + 1);
+
+		// Refreshing unchanged playlist items after 6h only updates playlist.checkedAt (1 row).
+		const beforeItems = await totalChanges();
+		await ensurePlaylistItems(db, fakeYoutube, (await getPlaylist(db, bluey.id, pl.id))!, t1);
+		expect(await totalChanges()).toBe(beforeItems + 1);
+
+		// When a playlist's items actually change, it rewrites them.
+		const changedYt: YouTube = {
+			...fakeYoutube,
+			async playlistItems(id) {
+				const base = await fakeYoutube.playlistItems(id);
+				return { videoIds: [...base.videoIds].reverse(), next: null };
+			}
+		};
+		const t2 = new Date('2026-11-10T22:00:00Z');
+		await ensurePlaylistItems(db, changedYt, (await getPlaylist(db, bluey.id, pl.id))!, t2);
+		expect((await playlistVideos(db, pl.id, 10)).videos.map((v) => v.title)).toEqual([
+			'bluey episode 8',
+			'bluey episode 9'
+		]);
 	});
 });
