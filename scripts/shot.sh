@@ -4,7 +4,7 @@
 # Starts the e2e dev server on port 5188 if it isn't running (stop: scripts/shot.sh --stop).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PORT=5188
+PORT=${E2E_PORT:-5188} # another port when a parallel checkout has 5188
 if [ "${1:-}" = "--stop" ]; then pids=$(lsof -tiTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true); [ -n "$pids" ] && kill $pids || true; exit 0; fi
 if ! curl -s -o /dev/null "http://localhost:$PORT/login"; then
 	./e2e/reset-db.sh
