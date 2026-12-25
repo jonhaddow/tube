@@ -3,28 +3,29 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	addChannel,
 	allowedVideoIds,
-	banPlaylists,
-	channelPlaylists,
 	channelVideos,
-	ensureChannelPlaylists,
-	ensurePlaylistItems,
 	getChannel,
-	getPlaylist,
 	getVideo,
-	getVideoPlaylist,
 	kidsChannels,
 	listChannels,
-	parentChannelPlaylists,
 	parentChannelVideos,
-	playlistVideos,
 	removeChannel,
 	searchAll,
-	setVideoBanned,
-	sync,
-	syncChannelPlaylist,
-	syncIfDue,
-	unbanPlaylists
+	setVideoBanned
 } from './channels.ts';
+import {
+	banPlaylists,
+	channelPlaylists,
+	ensureChannelPlaylists,
+	ensurePlaylistItems,
+	getPlaylist,
+	getVideoPlaylist,
+	parentChannelPlaylists,
+	playlistVideos,
+	syncChannelPlaylist,
+	unbanPlaylists
+} from './playlists.ts';
+import { sync, syncIfDue } from './sync.ts';
 import { fakeYoutube } from './fake-youtube.ts';
 import { testDb } from './test-db.ts';
 import type { ChannelInfo, YouTube } from './youtube.ts';

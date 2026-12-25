@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
-import { getVideo, getVideoPlaylist } from '#lib/server/channels.ts';
+import { getVideo } from '#lib/server/channels.ts';
+import { getVideoPlaylist } from '#lib/server/playlists.ts';
 import type { PageServerLoad } from './$types';
 
 // Only videos from allowed channels play: anything else is a 404.

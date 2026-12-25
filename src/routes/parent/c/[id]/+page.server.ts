@@ -1,15 +1,17 @@
 import { error, fail } from '@sveltejs/kit';
 import {
-	banPlaylists,
-	ensureChannelPlaylists,
 	getChannel,
-	parentChannelPlaylists,
 	parentChannelVideos,
 	setVideoBanned,
-	syncChannelPlaylist,
-	unbanPlaylists,
 	type VideoFilter
 } from '#lib/server/channels.ts';
+import {
+	banPlaylists,
+	ensureChannelPlaylists,
+	parentChannelPlaylists,
+	syncChannelPlaylist,
+	unbanPlaylists
+} from '#lib/server/playlists.ts';
 import { youtube } from '#lib/server/youtube-client.ts';
 import type { Actions, PageServerLoad } from './$types';
 

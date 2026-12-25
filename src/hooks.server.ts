@@ -4,7 +4,7 @@ import { env, waitUntil } from 'cloudflare:workers';
 import { drizzle } from 'drizzle-orm/d1';
 import * as schema from '#lib/server/db/schema.ts';
 import { SESSION_COOKIE, setSessionCookie, validateSession } from '#lib/server/auth.ts';
-import { syncIfDue } from '#lib/server/channels.ts';
+import { syncIfDue } from '#lib/server/sync.ts';
 import { youtube } from '#lib/server/youtube-client.ts';
 
 /**
