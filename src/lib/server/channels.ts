@@ -768,6 +768,7 @@ export async function playlistVideos(db: DB, playlistId: string, limit: number, 
 export async function sync(db: DB, yt: YouTube, now = new Date()) {
 	let pages = 0;
 	const done: string[] = [];
+	const failedIds: string[] = [];
 	const stale = new Date(now.getTime() - REFRESH_HOURS * 3_600_000).toISOString();
 
 	const due = await db
@@ -777,10 +778,20 @@ export async function sync(db: DB, yt: YouTube, now = new Date()) {
 		.orderBy(asc(channel.checkedAt))
 		.limit(PAGES_PER_SYNC);
 	for (const c of due) {
-		const page = await yt.uploads(c.id);
-		await saveVideos(db, c.id, page.videos);
-		await db.update(channel).set({ checkedAt: now.toISOString() }).where(eq(channel.id, c.id));
-		done.push(`${c.title}: newest`);
+		try {
+			const page = await yt.uploads(c.id);
+			await saveVideos(db, c.id, page.videos);
+			await db.update(channel).set({ checkedAt: now.toISOString() }).where(eq(channel.id, c.id));
+			done.push(`${c.title}: newest`);
+		} catch (e) {
+			console.error(`Channel sync failed for ${c.id}`, e);
+			failedIds.push(c.id);
+			await db
+				.update(channel)
+				.set({ checkedAt: now.toISOString() })
+				.where(eq(channel.id, c.id))
+				.catch((err) => console.error(`Failed to advance checkedAt for ${c.id}`, err));
+		}
 		pages++;
 	}
 
@@ -788,14 +799,23 @@ export async function sync(db: DB, yt: YouTube, now = new Date()) {
 		const [c] = await db
 			.select({ id: channel.id, title: channel.title, olderPage: channel.olderPage })
 			.from(channel)
-			.where(isNotNull(channel.olderPage))
+			.where(
+				failedIds.length
+					? and(isNotNull(channel.olderPage), notInArray(channel.id, failedIds))
+					: isNotNull(channel.olderPage)
+			)
 			.orderBy(asc(channel.addedAt))
 			.limit(1);
 		if (!c) break;
-		const page = await yt.uploads(c.id, c.olderPage);
-		await saveVideos(db, c.id, page.videos);
-		await db.update(channel).set({ olderPage: page.next }).where(eq(channel.id, c.id));
-		done.push(`${c.title}: older`);
+		try {
+			const page = await yt.uploads(c.id, c.olderPage);
+			await saveVideos(db, c.id, page.videos);
+			await db.update(channel).set({ olderPage: page.next }).where(eq(channel.id, c.id));
+			done.push(`${c.title}: older`);
+		} catch (e) {
+			console.error(`Channel backfill failed for ${c.id}`, e);
+			failedIds.push(c.id);
+		}
 		pages++;
 	}
 	return done;

@@ -14,6 +14,7 @@ import { youtube } from '#lib/server/youtube-client.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const PAGE = 48;
+const MAX_N = 480;
 
 function parseShow(raw: string | null): VideoFilter {
 	if (raw === 'allowed' || raw === 'banned') return raw;
@@ -54,14 +55,16 @@ export const load: PageServerLoad = async ({ params, url, locals }) => {
 		};
 	}
 
-	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), 5000);
+	const n = Math.min(Math.max(PAGE, Number(url.searchParams.get('n')) || PAGE), MAX_N);
+	const list = await parentChannelVideos(locals.db, c.id, n, { query: q, show });
 	return {
 		channel,
 		tab,
 		q,
 		show,
 		playlists: [],
-		...(await parentChannelVideos(locals.db, c.id, n, { query: q, show })),
+		...list,
+		more: list.more && n < MAX_N,
 		next: n + PAGE
 	};
 };

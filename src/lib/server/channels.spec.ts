@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
 	addChannel,
 	allowedVideoIds,
@@ -462,5 +462,78 @@ describe('channels', () => {
 			'bluey episode 8',
 			'bluey episode 9'
 		]);
+	});
+
+	it('continues syncing other due channels when one fails and advances its checkedAt', async () => {
+		const db = await testDb();
+		const a = info('alpha', 'Alpha');
+		const b = info('beta', 'Beta');
+		const t0 = new Date('2026-11-10T00:00:00Z');
+		await addChannel(db, fakeYoutube, a, t0);
+		await addChannel(db, fakeYoutube, b, new Date('2026-11-10T00:01:00Z'));
+		await sync(db, fakeYoutube, new Date('2026-11-10T00:05:00Z'));
+
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const failingYt: YouTube = {
+				...fakeYoutube,
+				async uploads(channelId, pageToken) {
+					if (channelId === a.id) throw new Error('YouTube 503');
+					return fakeYoutube.uploads(channelId, pageToken);
+				}
+			};
+
+			const t1 = new Date('2026-11-10T07:00:00Z');
+			expect(await sync(db, failingYt, t1)).toEqual(['Beta: newest']);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+
+			// Alpha's checkedAt moved forward, so it isn't retried immediately on the next run.
+			expect((await getChannel(db, a.id))?.checkedAt).toBe(t1.toISOString());
+			expect(await sync(db, failingYt, new Date('2026-11-10T07:10:00Z'))).toEqual([]);
+		} finally {
+			errorSpy.mockRestore();
+		}
+	});
+
+	it('skips a failing backfill channel for the current run without starving others', async () => {
+		const db = await testDb();
+		const a = info('alpha', 'Alpha');
+		const b = info('beta', 'Beta');
+		await addChannel(db, fakeYoutube, a, new Date('2026-11-10T08:00:00Z'));
+		await addChannel(db, fakeYoutube, b, new Date('2026-11-10T08:01:00Z'));
+
+		const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		try {
+			const failingYt: YouTube = {
+				...fakeYoutube,
+				async uploads(channelId, pageToken) {
+					if (channelId === a.id) throw new Error('YouTube 500');
+					return fakeYoutube.uploads(channelId, pageToken);
+				}
+			};
+
+			// Alpha fails backfill once and is skipped for the rest of this run; Beta finishes.
+			expect(await sync(db, failingYt, new Date('2026-11-10T08:05:00Z'))).toEqual([
+				'Beta: older',
+				'Beta: older'
+			]);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+			expect(await listChannels(db)).toMatchObject([
+				{ title: 'Alpha', videos: 3, fetchingOlder: true },
+				{ title: 'Beta', videos: 9, fetchingOlder: false }
+			]);
+
+			// Once YouTube recovers, Alpha still finishes its backfill on a later run.
+			expect(await sync(db, fakeYoutube, new Date('2026-11-10T08:15:00Z'))).toEqual([
+				'Alpha: older',
+				'Alpha: older'
+			]);
+			expect(await listChannels(db)).toMatchObject([
+				{ title: 'Alpha', videos: 9, fetchingOlder: false },
+				{ title: 'Beta', videos: 9, fetchingOlder: false }
+			]);
+		} finally {
+			errorSpy.mockRestore();
+		}
 	});
 });
