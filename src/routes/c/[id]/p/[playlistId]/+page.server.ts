@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { ensurePlaylistItems, getPlaylist, playlistVideos } from '#lib/server/channels.ts';
+import { ensurePlaylistItems, getPlaylist, playlistVideos } from '#lib/server/playlists.ts';
 import { youtube } from '#lib/server/youtube-client.ts';
 import type { PageServerLoad } from './$types';
 

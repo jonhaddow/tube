@@ -5,8 +5,7 @@ import { youtube } from '#lib/server/youtube-client.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => ({
-	channels: await listChannels(locals.db),
-	user: locals.user!.name
+	channels: await listChannels(locals.db)
 });
 
 const failed = (q: string, error: string) => fail(400, { q, error });
@@ -55,7 +54,9 @@ export const actions: Actions = {
 	},
 
 	remove: async ({ request, locals }) => {
-		await removeChannel(locals.db, String((await request.formData()).get('id') ?? ''));
+		const id = String((await request.formData()).get('id') ?? '').trim();
+		if (!id) return fail(400, { error: 'Missing channel.' });
+		await removeChannel(locals.db, id);
 		return { removed: true };
 	}
 };

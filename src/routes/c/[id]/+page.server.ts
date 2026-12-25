@@ -1,10 +1,6 @@
 import { error } from '@sveltejs/kit';
-import {
-	channelPlaylists,
-	channelVideos,
-	ensureChannelPlaylists,
-	getChannel
-} from '#lib/server/channels.ts';
+import { channelVideos, getChannel } from '#lib/server/channels.ts';
+import { channelPlaylists, ensureChannelPlaylists } from '#lib/server/playlists.ts';
 import { youtube } from '#lib/server/youtube-client.ts';
 import type { PageServerLoad } from './$types';
 
